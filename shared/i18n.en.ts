@@ -808,6 +808,8 @@ export const en: Record<string, string> = {
   'Dein Geschmack': 'Your taste',
   'Als gesehen markiert': 'Marked as seen',
   'Schon gesehen': 'Already seen',
+  '{0} schon gesehen': '{0} already seen',
+  '„{0}“ nicht bei TMDB gefunden': '“{0}” not found on TMDB',
   'Nicht in der Bibliothek': 'Not in the library',
   'Entdecken': 'Discover',
   'Persönliche Vorschläge': 'Personal suggestions',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { DiscoverSource, Kind, Title } from '../discover/types.ts'
 import { ruleCards } from './cards.ts'
-import { describeSwipes, genreShares, isAnswered, needsCards, NOTHING_LEARNED, swipeEntries, swipeTitle, textIsDue, toSwipe, withoutSwipe, withSwipe, type Answer } from './learn.ts'
+import { describeSwipes, findSwipe, genreShares, isAnswered, needsCards, NOTHING_LEARNED, swipeEntries, swipeTitle, textIsDue, toSwipe, withoutSwipe, withSwipe, type Answer } from './learn.ts'
 
 const title = (id: number, genre = 18, kind: Kind = 'movie'): Title => ({ kind, id, title: `T${id}`, year: 2020, genres: [genre] })
 const swipe = (id: number, answer: Answer, genre = 18) => toSwipe(title(id, genre), answer)
@@ -13,6 +13,17 @@ describe('answers', () => {
     const taste = withSwipe(withSwipe(NOTHING_LEARNED, swipe(1, 'like')), swipe(1, 'nope'))
     assert.deepEqual(taste.swipes.map((s) => s.answer), ['nope'])
     assert.equal(withoutSwipe(taste, 'movie:1').swipes.length, 0)
+  })
+
+  it('finds the answer to a title from a folder', () => {
+    const swipes = [toSwipe(title(7, 18, 'tv'), 'like'), swipe(7, 'good')]
+    const item = { title: 'T7', year: 2020 }
+    assert.equal(findSwipe(swipes, { ...item, key: 'radarr:7', source: 'radarr', id: '7', type: 'movie' })?.answer, 'good')
+    // Sonarr knows the series by another id.
+    const series = { ...item, key: 'sonarr:900', source: 'sonarr', id: '900', type: 'series' } as const
+    assert.equal(findSwipe(swipes, series)?.key, 'tv:7')
+    assert.equal(findSwipe(swipes, { ...series, year: 1999 }), undefined)
+    assert.equal(findSwipe(swipes, { ...series, title: 'Other' }, 7)?.key, 'tv:7')
   })
 
   it('turns an answer back into its title', () => {

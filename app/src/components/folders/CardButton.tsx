@@ -1,17 +1,16 @@
-import { X } from 'lucide-react-native'
+import type { LucideIcon } from 'lucide-react-native'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { haptic } from '@/lib/haptics'
-import { t } from '@shared/i18n'
 
-/** Small round X on a poster to take it out of the folder. */
-export function RemoveButton({ title, onPress }: { title: string; onPress: () => void }) {
+/** Small round button on a poster in a folder, e.g. to take the title out. */
+export function CardButton({ icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <Button
       size="icon-sm"
       variant="secondary"
       haptics={false}
-      accessibilityLabel={t`${title} entfernen`}
+      accessibilityLabel={label}
       hitSlop={8}
       className="size-7 rounded-full bg-black/60"
       onPress={() => {
@@ -19,7 +18,7 @@ export function RemoveButton({ title, onPress }: { title: string; onPress: () =>
         onPress()
       }}
     >
-      <Icon as={X} size={16} />
+      <Icon as={icon} size={16} />
     </Button>
   )
 }

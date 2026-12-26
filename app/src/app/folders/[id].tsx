@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router'
-import { FolderOpen, Search } from 'lucide-react-native'
+import { Eye, FolderOpen, Search, X } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,17 +8,20 @@ import { isFolderOwner, sharingLabel, type Folder, type FolderItem } from '@shar
 import { plural } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
+import { isWatchlist } from '@shared/hooks/useTaste'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { FolderActionsSheet } from '@/components/folders/FolderActionsSheet'
 import { FolderHeader } from '@/components/folders/FolderHeader'
 import { NameSheet } from '@/components/folders/NameSheet'
-import { RemoveButton } from '@/components/folders/RemoveButton'
+import { CardButton } from '@/components/folders/CardButton'
 import { Segmented } from '@/components/folders/Segmented'
 import { ShareSheet } from '@/components/folders/ShareSheet'
 import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
+import { SeenSheet, useMarkSeen } from '@/components/swipe/Seen'
 import { Button } from '@/components/ui/button'
+import { isTV } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
 type Filter = 'all' | 'movie' | 'series' | 'missing'
@@ -55,6 +58,9 @@ export default function FolderDetail() {
   const [actionsOpen, setActionsOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
+  // Will ich sehen: the title the user has seen by now.
+  const [seen, setSeen] = useState<FolderItem>()
+  const markSeen = useMarkSeen()
   // Keeps the screen filled while it slides away after deleting.
   const [deleted, setDeleted] = useState<Folder>()
   const folder = folders.find((f) => f.id === id) ?? deleted
@@ -147,7 +153,13 @@ export default function FolderDetail() {
           <PosterCard
             item={item}
             badge={item.source !== 'jellyfin' && <ArrStatusBadge kind={item.source} id={item.id} />}
-            action={<RemoveButton title={item.title} onPress={() => removeItem(item)} />}
+            action={
+              <View className="flex-row gap-1.5">
+                {/* The remote cannot reach buttons on a poster; on TV the title page has Schon gesehen. */}
+                {!isTV && isWatchlist(folder) && <CardButton icon={Eye} label={t`${item.title} schon gesehen`} onPress={() => setSeen(item)} />}
+                <CardButton icon={X} label={t`${item.title} entfernen`} onPress={() => removeItem(item)} />
+              </View>
+            }
           />
         )}
       />
@@ -162,6 +174,7 @@ export default function FolderDetail() {
         shared={!!folder.shared}
         onShare={() => setSharing(true)}
       />
+      <SeenSheet title={seen?.title} open={!!seen} onClose={() => setSeen(undefined)} onAnswer={(answer) => void markSeen(seen!, answer)} />
       {sharing && <ShareSheet folder={folder} onClose={() => setSharing(false)} />}
       <NameSheet
         title={t('Ordner umbenennen')}
