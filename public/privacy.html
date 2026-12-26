@@ -18,11 +18,11 @@
 <body>
 <main>
   <h1>Datenschutzerklärung</h1>
-  <p class="muted">Burrow Cinema für Android, Android TV, iPhone, iPad, Apple TV und Web. Stand: 24. Dezember 2026.</p>
+  <p class="muted">Burrow Cinema für Android, Android TV, iPhone, iPad, Apple TV und Web. Stand: 26. Dezember 2026.</p>
 
   <p>Burrow Cinema ist ein Client für einen eigenen Jellyfin Server. Die App hat keinen eigenen Clouddienst, keine Werbung
-  und kein Tracking. An den Entwickler gehen nur Nachrichten, die du selbst im Support Chat schreibst, und, nur wenn du
-  zustimmst, Nutzungsdaten ohne Titel, Namen oder Server Adressen. Daten werden nicht verkauft.</p>
+  und kein Tracking. An den Entwickler gehen nur Nachrichten, die du selbst im Support Chat schreibst, Absturzprotokolle,
+  die du selbst abschickst, und, nur wenn du zustimmst, Nutzungsdaten ohne Titel, Namen oder Server Adressen. Daten werden nicht verkauft.</p>
 
   <h2>Verantwortlicher</h2>
   <p>Maximilian Gierlachowski (Privatperson, Open Source Projekt)<br>
@@ -34,19 +34,16 @@
   Daten geschieht, bestimmt der Betreiber des Servers. Die App legt keine Konten an; du meldest dich mit einem bestehenden
   Jellyfin Konto an.</p>
 
-  <h2>Burrow Cinema Server (optional)</h2>
-  <p>Für Auslosungen (eine gemeinsame Abstimmung, was geschaut wird) und geteilte Ordner kann ein selbst betriebener
-  Burrow Cinema Server eingetragen werden. Er speichert Jellyfin Benutzer ID und Name, die Titel von Auslosungen und
-  geteilten Ordnern sowie die Stimmen. Die Anmeldung prüft er bei deinem Jellyfin Server.</p>
-
-  <h2>Radarr und Sonarr (optional)</h2>
-  <p>Hat der Betreiber deines Jellyfin Servers das Burrow Cinema Plugin eingerichtet, gehen Anfragen über Jellyfin an Radarr
-  und Sonarr, und die App kennt keine API Schlüssel. Sonst gilt: Trägst du Radarr oder Sonarr ein, speichert die App Adresse und API Schlüssel in deinen Jellyfin Einstellungen und
-  fragt diese Dienste direkt an, um Titel anzufragen und ihren Status zu zeigen.</p>
+  <h2>Burrow Cinema Plugin (optional)</h2>
+  <p>Hat der Betreiber deines Jellyfin Servers das Burrow Cinema Plugin installiert, speichert es dort Auslosungen (eine
+  gemeinsame Abstimmung, was geschaut wird) und geteilte Ordner: Jellyfin Benutzer ID und Name, die Titel und die Stimmen.
+  Verbindest du Claude, speichert es dafür auch die Anmeldung. Anfragen an Radarr und Sonarr gehen ebenfalls über das
+  Plugin, die App kennt keine API Schlüssel. Hast du früher selbst Radarr oder Sonarr eingetragen und es gibt kein Plugin,
+  fragt die App diese Dienste weiter direkt an.</p>
 
   <h2>Entdecken (optional)</h2>
-  <p>Für Entdecken fragt die App Listen und Infos zu Filmen und Serien bei TMDB ab: direkt mit deinem eigenen TMDB
-  Schlüssel, über dein Seerr oder über deinen Burrow Cinema Server. Poster lädt sie direkt von TMDB. Übertragen werden
+  <p>Für Entdecken fragt die App Listen und Infos zu Filmen und Serien bei TMDB ab: über das Burrow Cinema
+  Plugin auf deinem Jellyfin Server oder, falls früher eingetragen, direkt mit deinem TMDB Schlüssel oder über dein Seerr. Poster lädt sie direkt von TMDB. Übertragen werden
   dabei Suchbegriffe, Genres und die TMDB Nummern einzelner Titel aus deiner Mediathek, bei direkten Abfragen auch deine
   IP-Adresse. Es gilt die <a href="https://www.themoviedb.org/privacy-policy">Datenschutzerklärung von TMDB</a>.</p>
   <p>KI Vorschläge gibt es nur, wenn du selbst Adresse, Schlüssel und Modell eines KI Dienstes einträgst. Dann schickt die
@@ -55,15 +52,15 @@
   Entdecken öffnest und die letzten Vorschläge älter als zwölf Stunden sind oder wenn beim Swipen die Karten knapp werden. Dein Name und deine Server Adresse werden nicht
   mitgeschickt. Was der Dienst mit den Daten macht, bestimmt sein Anbieter. Entfernst du die KI in den Einstellungen,
   wird nichts mehr geschickt. Adressen und Schlüssel liegen in deinen Jellyfin Einstellungen.</p>
-  <p>Deine Antworten beim Swipen und die Beschreibung deines Geschmacks liegen auf deinem Burrow Cinema Server, ohne ihn nur auf
-  dem Gerät. Unter Swipen, Dein Geschmack kannst du sie ändern und löschen.</p>
+  <p>Deine Antworten beim Swipen und die Beschreibung deines Geschmacks liegen im Burrow Cinema Plugin auf deinem Jellyfin
+  Server, ohne Plugin nur auf dem Gerät. Unter Swipen, Dein Geschmack kannst du sie ändern und löschen.</p>
 
   <h2>Google Cast</h2>
   <p>Beim Streamen auf ein Cast Gerät nutzt die App das Google Cast SDK. Dabei gelten die
   <a href="https://policies.google.com/privacy">Datenschutzbestimmungen von Google</a>.</p>
 
   <h2>Benachrichtigungen</h2>
-  <p>Wenn du es erlaubst, prüft die App im Hintergrund bei deinem Burrow Cinema Server, ob es neue Einladungen zu
+  <p>Wenn du es erlaubst, prüft die App im Hintergrund bei deinem Jellyfin Server, ob es neue Einladungen zu
   Auslosungen gibt, und zeigt dazu lokale Benachrichtigungen. Es wird kein Push Dienst verwendet.</p>
 
   <h2>Suche nach Updates</h2>
@@ -103,8 +100,10 @@
   <h2>Auf dem Gerät und Absturzberichte</h2>
   <p>Zwischengespeicherte Listen, Bilder und nach einem Absturz ein Absturzprotokoll (Gerätemodell, Android Version und
   das Systemprotokoll der App) bleiben auf deinem Gerät und werden mit der App gelöscht. Nur wenn du unter
-  Einstellungen → Absturz melden selbst auf „Protokoll senden“ tippst, wird es an deinen Burrow Cinema Server geschickt,
-  oder über „Teilen“ an ein Ziel deiner Wahl.</p>
+  Einstellungen → Absturz melden selbst auf „Protokoll senden“ tippst, wird es an den Server des Entwicklers
+  geschickt, oder über „Teilen“ an ein Ziel deiner Wahl. Das Protokoll kann technische Angaben wie die Adresse deines
+  Servers enthalten. Wir nutzen es nur, um den Fehler zu finden (Art. 6 Abs. 1 lit. a DSGVO), und löschen es auf Wunsch.
+  Die IP-Adresse wird nur kurz im Arbeitsspeicher genutzt, um Missbrauch zu begrenzen.</p>
 
   <h2>Verschlüsselung</h2>
   <p>Die Verbindungen gehen direkt zu den Servern, die du einträgst. Mit einer https Adresse sind sie verschlüsselt.
@@ -112,8 +111,8 @@
 
   <h2>Löschen und deine Rechte</h2>
   <p>Daten auf dem Gerät löschst du, indem du dich abmeldest oder die App deinstallierst. Daten auf deinem Jellyfin,
-  Burrow Cinema, Radarr oder Sonarr Server verwaltet deren Betreiber. Der Entwickler speichert nur, was du im Support Chat
-  schreibst, und Nutzungsdaten, wenn du zugestimmt hast.
+  Radarr oder Sonarr Server verwaltet deren Betreiber. Der Entwickler speichert nur, was du im Support Chat
+  schreibst, abgeschickte Absturzprotokolle und Nutzungsdaten, wenn du zugestimmt hast.
   Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und
   Beschwerde bei einer Datenschutzaufsichtsbehörde. Schreib dazu an die oben genannte E-Mail-Adresse.</p>
 
@@ -123,14 +122,16 @@
   <h2 id="en">English summary</h2>
   <p>Burrow Cinema is a client for your own Jellyfin server, by Maximilian Gierlachowski
   (<a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a>). It has no cloud service, ads or tracking.
-  The developer only receives what you write in the support chat and, only if you agree, usage data. Sign-in, playback, progress, favourites and settings go only to the
-  Jellyfin server you enter; optionally to a self-hosted Burrow Cinema server (draws, shared folders), Radarr and Sonarr.
-  Discover (optional) looks up films and series at TMDB, directly with your own key, through your Seerr or through your
-  Burrow Cinema server; posters load from TMDB. Only if you enter an AI service yourself, the app sends that service your
+  The developer only receives what you write in the support chat, crash logs you send yourself and, only if you agree, usage data. Sign-in, playback, progress, favourites and settings go only to the
+  Jellyfin server you enter; with the optional Burrow Cinema plugin it also keeps draws, shared folders and the
+  login of Claude if you connect it, and passes requests on to Radarr and Sonarr.
+  Discover (optional) looks up films and series at TMDB, through the plugin on your Jellyfin server or, if you
+  entered them earlier, with your own key or your Seerr; posters load from TMDB. Only if you enter an AI service yourself, the app sends that service your
   favourite genres, some titles you rated or recently watched, your latest answers while swiping with the description of your taste and your typed wish, also on its own when you
   open Discover and the last picks are older than twelve hours or when swiping runs low on cards, but not your name or server address. Remove the AI in the settings to stop this.
-  Your swiping answers stay on your Burrow Cinema server, or on the device without one; you can change and delete them there.
-  Google Cast uses Google's SDK. Crash logs stay on the device unless you choose to send them to your own server.
+  Your swiping answers stay in the plugin on your Jellyfin server, or on the device without it; you can change and delete them there.
+  Google Cast uses Google's SDK. Crash logs stay on the device unless you tap "Send log": then they go to the developer's
+  server, only to find the bug. They can contain technical details such as your server address. We delete them on request.
   At the start and when you return to it, the app looks for a new version: through Google Play (on Android TV through a
   file on this website, hosted by GitHub Pages), Apple's public lookup (itunes.apple.com, with the country set on the
   device), the file on this website for TestFlight, or github.com for the APK. Google, Apple or GitHub see your IP address

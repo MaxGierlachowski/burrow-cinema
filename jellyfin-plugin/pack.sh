@@ -29,7 +29,7 @@ jq -n --argjson versions "$versions" '[{
   name: "Burrow Cinema",
   owner: "MaxGierlachowski",
   category: "General",
-  overview: "Radarr and Sonarr for every user, without sharing the API keys",
-  description: "An administrator enters Radarr and Sonarr once. Every user of this Jellyfin server can then request titles in Burrow Cinema; the API keys stay on the server.",
+  overview: "Radarr, Sonarr, TMDB, draws and shared folders for Burrow Cinema",
+  description: "An administrator enters Radarr, Sonarr and TMDB once. Every user of this Jellyfin server can then discover and request titles in Burrow Cinema; the keys stay on the server. The plugin also keeps draws, shared folders and swipe answers, and connects Claude.",
   versions: $versions
 }]' > "$out/manifest.json"

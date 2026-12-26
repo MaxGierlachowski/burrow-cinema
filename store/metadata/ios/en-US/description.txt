@@ -17,7 +17,7 @@ FOLDERS
 
 GROUP VOTE
 • Swipe through movies and shows together with other Jellyfin users and see what everyone wants to watch
-• Needs a self-hosted Burrow Cinema server (open source)
+• Needs the free Burrow Cinema plugin on your Jellyfin server (open source)
 
 OPTIONAL: RADARR AND SONARR
 • If you run Radarr or Sonarr, request missing titles right from your library

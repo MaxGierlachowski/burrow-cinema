@@ -7,7 +7,7 @@ services:
       JELLYFIN_URL: ${JELLYFIN_URL:?Bitte JELLYFIN_URL setzen}
       # Only needed if you also use the GitHub Pages version with this server
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-https://maxgierlachowski.github.io}
-      # Optional: TMDB key for Entdecken
+      # Optional: TMDB key for Entdecken in app versions from before the Jellyfin plugin
       TMDB_API_KEY: ${TMDB_API_KEY:-}
     volumes:
       - burrowcinema-data:/data

@@ -58,9 +58,10 @@ companies' data, no App Tracking Transparency prompt needed):
 - Identifiers: Device ID (random analytics id)
 
 The optional support chat (not part of analytics) adds User Content: Customer Support and Identifiers: Device ID
-(its own random id), not linked to the identity, used for App Functionality. Not collected: contact info, location,
-contacts, browsing or search history, diagnostics, purchases, advertising data. Data sent to servers the user enters
-(Jellyfin, Burrow Cinema server, Radarr, Sonarr, Seerr, AI service) does not reach the developer and is not declared.
+(its own random id), not linked to the identity, used for App Functionality. Crash logs the user sends with "Protokoll
+senden" add Diagnostics: Crash Data, not linked to the identity, used for App Functionality. Not collected: contact info, location,
+contacts, browsing or search history, purchases, advertising data. Data sent to servers the user enters
+(Jellyfin with the Burrow Cinema plugin, Radarr, Sonarr, Seerr, AI service) does not reach the developer and is not declared.
 
 ### Google Play, Data safety
 
