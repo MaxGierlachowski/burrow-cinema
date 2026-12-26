@@ -273,6 +273,18 @@ function files(res, api, q, m, list, deleted) {
   return json(res, {})
 }
 
+// The Burrow Cinema plugin (jellyfin-plugin/) with MOCK_ARR_PLUGIN=1: the same Radarr and Sonarr, reached through
+// Jellyfin with the user's login. Without it the app uses the keys in the user's profile.
+function arrPlugin(req, res, p, q, m, body) {
+  if (!process.env.MOCK_ARR_PLUGIN) return notFound(res)
+  if (!/Token="[^"]+"/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
+  if (p === '/BurrowCinema/Arr') return json(res, { radarr: { url: null }, sonarr: { url: null }, isAdmin: false, canDelete: true })
+  report.pluginArrCalls++
+  const [, kind, path] = /^\/BurrowCinema\/Arr\/(radarr|sonarr)\/api(\/.*)$/.exec(p) ?? []
+  if (!kind) return notFound(res)
+  return (kind === 'radarr' ? radarr : sonarr)(res, `/${kind}/api/v3${path}`, q, m, body)
+}
+
 function release(res, q, m, body, grabs, name) {
   if (m !== 'POST') return json(res, releases(name))
   grabs.push(JSON.parse(body).guid)
@@ -403,7 +415,7 @@ let connectPolls = 0
 const supportChat = []
 const report = {
   supportMessages: [], tmdbRequests: [], llmRequests: [],
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  directArrCalls: 0, pluginArrCalls: 0, ownArrKeys: ['radarr', 'sonarr'], playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
   hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
@@ -609,6 +621,8 @@ function handle(req, res, body) {
   let match
 
   if (p === '/__report') return json(res, report)
+  if (p.startsWith('/BurrowCinema/Arr')) return arrPlugin(req, res, p, q, m, body)
+  if (p.startsWith('/radarr/') || p.startsWith('/sonarr/')) report.directArrCalls++
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
   if (p.startsWith('/tmdb/3/')) return tmdb(res, p, q)
@@ -652,6 +666,7 @@ function handle(req, res, body) {
   if (p.startsWith('/DisplayPreferences/')) {
     if (m === 'POST') {
       prefs[p] = JSON.parse(body || '{}').CustomPrefs
+      if (prefs[p].settings) report.ownArrKeys = Object.keys(JSON.parse(prefs[p].settings).arr ?? {})
       return noContent(res)
     }
     return json(res, { CustomPrefs: prefs[p] ?? {} })

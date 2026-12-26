@@ -5,31 +5,38 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ARR_LABEL, getArrSettings, setArrConfig, testArr, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canSetUpArr, connectArr, disconnectArr, getArrForm, getArrSettings, type ArrKind } from '@shared/arr'
 import { isMixedContent, normalizeUrl } from '@shared/storage'
+import { getArrPlugin } from '@shared/userSettings'
 
-export const ARR_HINT = (kind: ArrKind) => `Den API Key findest du in ${ARR_LABEL[kind]} unter Settings, General, Security.`
+export function ARR_HINT(kind: ArrKind) {
+  const label = ARR_LABEL[kind]
+  if (canSetUpArr()) return `Den API Key findest du in ${label} unter Settings, General, Security.`
+  return getArrSettings()[kind]
+    ? `${label} ist für alle Benutzer dieses Jellyfin Servers eingerichtet.`
+    : `${label} ist noch nicht eingerichtet. Das macht der Admin deines Jellyfin Servers einmal für alle.`
+}
 
 type FormProps = { kind: ArrKind; onChange?: (connected: boolean) => void }
 
 /** URL and API key form that tests the connection before saving it. */
 export function ArrForm({ kind, onChange }: FormProps) {
   const saved = getArrSettings()[kind]
-  const [url, setUrl] = useState(saved?.url ?? '')
-  const [apiKey, setApiKey] = useState(saved?.apiKey ?? '')
+  const form = getArrForm(kind)
+  const [url, setUrl] = useState(form.url)
+  const [apiKey, setApiKey] = useState(form.apiKey)
   const [testing, setTesting] = useState(false)
   const label = ARR_LABEL[kind]
 
   const connect = async (e: React.FormEvent) => {
     e.preventDefault()
-    const config = { url: normalizeUrl(url), apiKey: apiKey.trim() }
-    if (isMixedContent(config.url)) return toast.error(`${label} muss per https:// erreichbar sein`)
+    // The plugin calls Radarr and Sonarr from the server, only direct calls need https in the browser.
+    if (!getArrPlugin() && isMixedContent(normalizeUrl(url))) return toast.error(`${label} muss per https:// erreichbar sein`)
     setTesting(true)
     try {
-      const status = await testArr(config)
-      await setArrConfig(kind, config).catch(() => toast.warning('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar'))
-      setUrl(config.url)
-      toast.success(`${label} ${status.version} verbunden`)
+      const version = await connectArr(kind, { url, apiKey })
+      setUrl(normalizeUrl(url))
+      toast.success(`${label} ${version} verbunden`)
       onChange?.(true)
     } catch (err) {
       toast.error(`${label}: ${err instanceof TypeError ? 'nicht erreichbar' : (err as Error).message}`)
@@ -38,11 +45,15 @@ export function ArrForm({ kind, onChange }: FormProps) {
     }
   }
 
-  const disconnect = () => {
-    setArrConfig(kind, null).catch(() => toast.warning('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar'))
-    setUrl('')
-    setApiKey('')
-    onChange?.(false)
+  const disconnect = async () => {
+    try {
+      await disconnectArr(kind)
+      setUrl('')
+      setApiKey('')
+      onChange?.(false)
+    } catch (err) {
+      toast.error(`${label}: ${(err as Error).message}`)
+    }
   }
 
   return (
@@ -53,7 +64,7 @@ export function ArrForm({ kind, onChange }: FormProps) {
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${kind}-key`}>API Key</Label>
-        <Input id={`${kind}-key`} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} required className="h-10" />
+        <Input id={`${kind}-key`} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} required={!form.keyStored} placeholder={form.keyStored ? 'Gespeichert, nur zum Ändern eingeben' : undefined} className="h-10" />
       </div>
       <div className="flex gap-2">
         <Button type="submit" size="lg" disabled={testing}>
@@ -79,18 +90,20 @@ export function ArrDialog({ kind, children, onChange }: FormProps & { children: 
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {ARR_LABEL[kind]} verbinden
+            {ARR_LABEL[kind]} {canSetUpArr() && 'verbinden'}
             {getArrSettings()[kind] && <ConnectedIcon />}
           </DialogTitle>
           <DialogDescription>{ARR_HINT(kind)}</DialogDescription>
         </DialogHeader>
-        <ArrForm
-          kind={kind}
-          onChange={(connected) => {
-            setOpen(false)
-            onChange?.(connected)
-          }}
-        />
+        {canSetUpArr() && (
+          <ArrForm
+            kind={kind}
+            onChange={(connected) => {
+              setOpen(false)
+              onChange?.(connected)
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

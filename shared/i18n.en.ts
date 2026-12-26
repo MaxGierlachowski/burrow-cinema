@@ -349,7 +349,13 @@ export const en: Record<string, string> = {
   'Sonarr kennt Folge {0} von Staffel {1} nicht': 'Sonarr does not know episode {0} of season {1}',
   'Noch nicht in Sonarr': 'Not in Sonarr yet',
   'API Key ungültig': 'API key invalid',
-  '{0} ist auf diesem Gerät nicht eingerichtet': '{0} is not set up on this device',
+  '{0} ist nicht eingerichtet': '{0} is not set up',
+  '{0} ist für alle Benutzer dieses Jellyfin Servers eingerichtet.': '{0} is set up for every user of this Jellyfin server.',
+  '{0} ist noch nicht eingerichtet. Das macht der Admin deines Jellyfin Servers einmal für alle.': '{0} is not set up yet. The admin of your Jellyfin server does that once for everyone.',
+  'Gespeichert, nur zum Ändern eingeben': 'Stored, enter only to change it',
+  'vom Jellyfin Server aus nicht erreichbar': 'not reachable from the Jellyfin server',
+  'Unter dieser Adresse antwortet etwas anderes': 'Something else answers at this address',
+  'Dein Jellyfin Konto darf keine Medien löschen': 'Your Jellyfin account may not delete media',
   'Serie nicht gefunden': 'Show not found',
   'Sonarr hat die Folgen noch nicht geladen, bitte gleich noch einmal versuchen': 'Sonarr has not loaded the episodes yet, please try again in a moment',
   'Serie ist nicht in Sonarr': 'Show is not in Sonarr',
@@ -614,8 +620,8 @@ export const en: Record<string, string> = {
   'Ausgedachte Filme und Serien, ohne Jellyfin Server. Änderungen gelten nur, bis die App geschlossen wird.': 'Made up movies and shows, without a Jellyfin server. Changes only last until the app is closed.',
   'Demo beenden': 'End demo',
   'Angemeldet als': 'Signed in as',
-  'API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.':
-    'API keys, server addresses and folders are saved in your Jellyfin profile and are available on all devices.',
+  'Einstellungen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.':
+    'Settings and folders are saved in your Jellyfin profile and are available on all devices.',
 
   // Support chat
   'Hilfe und Support': 'Help and support',

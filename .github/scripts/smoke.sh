@@ -14,6 +14,9 @@ fail() {
   failed=1
 }
 
+# The phone reaches Radarr and Sonarr through the Jellyfin plugin, the TV with its own keys like on servers without it.
+[ "$MODE" = phone ] && export MOCK_ARR_PLUGIN=1
+
 bash "$SCRIPTS/make-media.sh" || fail "test media could not be generated"
 node "$SCRIPTS/mock-jellyfin.cjs" > "smoke-$MODE-mock.txt" 2>&1 &
 for _ in $(seq 20); do curl -sf http://127.0.0.1:8096/System/Info/Public > /dev/null && break; sleep 0.5; done

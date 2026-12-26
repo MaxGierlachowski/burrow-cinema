@@ -27,6 +27,11 @@ jobs:
       - run: npm run build
         env:
           VITE_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
+      # The Jellyfin plugin and the repository address admins add in Jellyfin (jellyfin-plugin/README.md).
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: jellyfin-plugin/pack.sh dist/jellyfin https://maxgierlachowski.github.io/burrow-cinema/jellyfin
       # The builds the apps compare themselves with (docs/in-app-updates.md). Reads both stores, changes nothing there.
       - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         # The website must not wait for a store.

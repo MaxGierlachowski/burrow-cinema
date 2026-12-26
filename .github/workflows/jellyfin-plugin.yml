@@ -1,0 +1,29 @@
+name: Jellyfin plugin
+
+# Installs the plugin in a real Jellyfin and checks what admins and users may do.
+
+on:
+  push:
+    branches: [main]
+    paths: [jellyfin-plugin/**, .github/workflows/jellyfin-plugin.yml]
+  pull_request:
+    paths: [jellyfin-plugin/**, .github/workflows/jellyfin-plugin.yml]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        jellyfin: ['10.11.11', '12.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node jellyfin-plugin/test.mjs ${{ matrix.jellyfin }}

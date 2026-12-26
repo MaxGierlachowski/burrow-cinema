@@ -1,0 +1,95 @@
+<div id="BurrowCinemaConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+  <div data-role="content">
+    <div class="content-primary">
+      <h1>Burrow Cinema</h1>
+      <p data-text="intro"></p>
+      <template id="burrowFields">
+        <div class="inputContainer">
+          <label class="inputLabel" style="display: block"><span data-text="url"></span><input name="url" type="url" required class="emby-input" style="width: 100%" /></label>
+        </div>
+        <div class="inputContainer">
+          <label class="inputLabel" style="display: block"><span data-text="key"></span><input name="key" type="password" autocomplete="new-password" class="emby-input" style="width: 100%" /></label>
+        </div>
+        <p class="burrowState" role="status"></p>
+        <button type="submit" class="emby-button raised button-submit" data-text="save"></button>
+        <button type="button" class="emby-button raised burrowRemove" data-text="remove"></button>
+      </template>
+      <form data-kind="radarr" class="burrowForm"><h2>Radarr</h2></form>
+      <form data-kind="sonarr" class="burrowForm"><h2>Sonarr</h2></form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    // Jellyfin replaces a dollar sign with braces in this file by its own translations, so there are no template strings.
+    (function () {
+      const page = document.querySelector('#BurrowCinemaConfigPage')
+      const german = (document.documentElement.lang || navigator.language).startsWith('de')
+      const text = german
+        ? {
+            intro: 'Einmal hier eintragen, danach können alle Benutzer dieses Jellyfin Servers in Burrow Cinema Titel anfragen. Die API Keys bleiben auf dem Server.',
+            url: 'Adresse, wie Jellyfin sie erreicht',
+            key: 'API Key (Settings, General, Security)',
+            stored: 'gespeichert, nur zum Ändern neu eingeben',
+            save: 'Testen und speichern',
+            remove: 'Trennen',
+            connected: 'Verbunden',
+            off: 'Nicht eingerichtet',
+          }
+        : {
+            intro: 'Enter these once and every user of this Jellyfin server can request titles in Burrow Cinema. The API keys stay on the server.',
+            url: 'Address as Jellyfin reaches it',
+            key: 'API key (Settings, General, Security)',
+            stored: 'stored, enter only to change it',
+            save: 'Test and save',
+            remove: 'Disconnect',
+            connected: 'Connected',
+            off: 'Not set up',
+          }
+
+      const call = async (method, path, body) => {
+        const response = await fetch(ApiClient.getUrl('BurrowCinema/Arr' + path), {
+          method,
+          headers: { 'Content-Type': 'application/json', Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+          body: body && JSON.stringify(body),
+        })
+        const answer = await response.text()
+        const data = answer ? JSON.parse(answer) : {}
+        if (!response.ok) throw new Error(data.message || 'HTTP ' + response.status)
+        return data
+      }
+
+      const forms = [...page.querySelectorAll('.burrowForm')]
+      page.querySelector('[data-text=intro]').textContent = text.intro
+
+      const load = async () => {
+        const status = await call('GET', '')
+        for (const form of forms) {
+          const server = status[form.dataset.kind]
+          form.url.value = server?.url ?? ''
+          form.key.value = ''
+          form.key.placeholder = server ? text.stored : ''
+          form.querySelector('.burrowState').textContent = server ? text.connected : text.off
+        }
+      }
+
+      for (const form of forms) {
+        const { kind } = form.dataset
+        form.append(page.querySelector('#burrowFields').content.cloneNode(true))
+        form.url.placeholder = 'http://' + kind + (kind === 'radarr' ? ':7878' : ':8989')
+        for (const element of form.querySelectorAll('[data-text]')) element.textContent = text[element.dataset.text]
+        const state = form.querySelector('.burrowState')
+        const run = (action) => action().catch((error) => (state.textContent = error.message))
+        form.addEventListener('submit', (event) => {
+          event.preventDefault()
+          run(async () => {
+            const { version } = await call('PUT', '/' + kind, { url: form.url.value, apiKey: form.key.value })
+            await load()
+            state.textContent = text.connected + ' (' + version + ')'
+          })
+        })
+        form.querySelector('.burrowRemove').addEventListener('click', () => run(() => call('DELETE', '/' + kind).then(load)))
+      }
+
+      load()
+    })()
+  </script>
+</div>

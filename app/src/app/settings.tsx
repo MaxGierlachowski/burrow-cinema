@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner-native'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
-import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canSetUpArr, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
@@ -41,7 +41,7 @@ function ConnectedTitle({ children, connected }: { children: string; connected: 
   )
 }
 
-function SettingsCard({ title, connected, hint, children }: { title: string; connected: boolean; hint: string; children: ReactNode }) {
+function SettingsCard({ title, connected, hint, children }: { title: string; connected: boolean; hint: string; children?: ReactNode }) {
   return (
     <Card>
       <ConnectedTitle connected={connected}>{title}</ConnectedTitle>
@@ -55,7 +55,7 @@ function ArrCard({ kind }: { kind: ArrKind }) {
   const [connected, setConnected] = useState(() => Boolean(getArrSettings()[kind]))
   return (
     <SettingsCard title={ARR_LABEL[kind]} connected={connected} hint={ARR_HINT(kind)}>
-      <ArrForm kind={kind} onChange={setConnected} />
+      {canSetUpArr() && <ArrForm kind={kind} onChange={setConnected} />}
     </SettingsCard>
   )
 }
@@ -213,7 +213,7 @@ export default function Settings() {
               <AnalyticsCard />
               {Platform.OS === 'ios' && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">
-                {t('API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.')}
+                {t('Einstellungen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.')}
               </Text>
             </View>
           </View>

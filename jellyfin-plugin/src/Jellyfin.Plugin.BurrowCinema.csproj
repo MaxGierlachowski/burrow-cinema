@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- One build per Jellyfin version: net9.0 for 10.11, net10.0 for 12. -->
+  <PropertyGroup>
+    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <RootNamespace>Jellyfin.Plugin.BurrowCinema</RootNamespace>
+    <JellyfinVersion Condition="'$(TargetFramework)' == 'net9.0'">10.11.0</JellyfinVersion>
+    <JellyfinVersion Condition="'$(TargetFramework)' == 'net10.0'">12.0.0</JellyfinVersion>
+    <!-- Raise the first three numbers for a release. The last one makes Jellyfin 12 prefer its own build. -->
+    <Release>1.0.0</Release>
+    <Version Condition="'$(TargetFramework)' == 'net9.0'">$(Release).11</Version>
+    <Version Condition="'$(TargetFramework)' == 'net10.0'">$(Release).12</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The same source gives the same file, so the checksum in the manifest only changes with the plugin. -->
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="config.html" />
+  </ItemGroup>
+
+</Project>

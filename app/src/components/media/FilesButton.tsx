@@ -3,7 +3,7 @@ import { Check, HardDrive, Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { ARR_LABEL, deleteArrFiles, type ArrFile, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canDeleteArrFiles, deleteArrFiles, type ArrFile, type ArrKind } from '@shared/arr'
 import { useArrFiles } from '@shared/hooks/useArrFiles'
 import { useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { Button } from '@/components/ui/button'
@@ -61,6 +61,7 @@ function FileRow({ file, active, onPress }: { file: ArrFile; active: boolean; on
 /**
  * Lists the files Radarr/Sonarr keep for a movie, a series or one episode, and deletes the chosen ones, e.g. a
  * downloaded file before the title is requested again On Demand. A whole season can be chosen at once.
+ * Hidden for users who may not delete media in Jellyfin.
  */
 export function FilesButton({ kind, id, title, episode }: Props) {
   const label = ARR_LABEL[kind]
@@ -93,6 +94,7 @@ export function FilesButton({ kind, id, title, episode }: Props) {
     },
   })
 
+  if (!canDeleteArrFiles(kind)) return null
   return (
     <>
       <Button size="lg" variant="secondary" icon={HardDrive} onPress={() => setOpen(true)}>

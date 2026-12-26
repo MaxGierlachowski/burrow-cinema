@@ -38,10 +38,11 @@ const FIELDS = 'Overview,Genres,ChildCount,ProductionYear'
 const TYPE = { movie: 'Movie', series: 'Series', episode: 'Episode', season: 'Season' } as const
 
 function jellyfin(base: string, user: McpUser) {
+  const authorization = `MediaBrowser Client="Burrow Cinema MCP", Token="${user.jellyfinToken}"`
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(`${base}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Client="Burrow Cinema MCP", Token="${user.jellyfinToken}"` },
+      headers: { 'Content-Type': 'application/json', Authorization: authorization },
     })
     if (res.status === 401) throw new JellyfinAuthError('Die Jellyfin Anmeldung ist nicht mehr gültig. Bitte Burrow Cinema in Claude neu verbinden.')
     if (!res.ok) throw new Error(`Jellyfin antwortet mit ${res.status}`)
@@ -49,7 +50,7 @@ function jellyfin(base: string, user: McpUser) {
   }
   const query = (params: Record<string, string | number | boolean | undefined>) =>
     new URLSearchParams(Object.entries({ userId: user.id, ...params }).flatMap(([k, v]) => (v === undefined || v === '' ? [] : [[k, String(v)]]))).toString()
-  return { call, query }
+  return { call, query, authorization }
 }
 
 const stars = (item: Item) => {
@@ -81,12 +82,12 @@ const result = (data: unknown) => ({ content: [{ type: 'text' as const, text: JS
 const fail = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true })
 
 type ArrKind = 'radarr' | 'sonarr'
-type ArrConfig = { url: string; apiKey: string }
-type Settings = { arr?: Partial<Record<ArrKind, ArrConfig>>; lastRequest?: Partial<Record<ArrKind, { qualityProfileId: number; rootFolderPath: string }>> }
+/** `arr`: the user's own keys, only without the Burrow Cinema plugin in Jellyfin. */
+type Settings = { arr?: Partial<Record<ArrKind, { url: string; apiKey: string }>>; lastRequest?: Partial<Record<ArrKind, { qualityProfileId: number; rootFolderPath: string }>> }
 type Folder = { id: string; name: string; items: { key: string; source: string; id: string; type: string; title: string; year?: number; rating?: number; poster?: string }[]; createdAt: number ; shared?: { owner: User; members: User[] } }
 
 function buildServer(base: string, publicJellyfin: string | undefined, user: McpUser) {
-  const { call, query } = jellyfin(base, user)
+  const { call, query, authorization } = jellyfin(base, user)
   const server = new McpServer({ name: 'burrow-cinema', version: '1.0.0' })
 
   // Same documents and client as the app (shared/jellyfin.ts prefsPath).
@@ -100,14 +101,24 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     await call(prefs(doc), { method: 'POST', body: JSON.stringify({ ...current, CustomPrefs: { ...current.CustomPrefs, [key]: JSON.stringify(value) } }) })
   }
 
+  /** Where Radarr and Sonarr calls go, like connection() in shared/arr.ts: the plugin in Jellyfin, else the user's own key. */
+  const arrConnection = async (kind: ArrKind, own?: { url: string; apiKey: string }): Promise<{ url: string; headers: Record<string, string> } | undefined> => {
+    const plugin = await call<Partial<Record<ArrKind, object | null>>>('/BurrowCinema/Arr').catch((error) => {
+      if (error instanceof JellyfinAuthError) throw error
+      return undefined
+    })
+    if (plugin?.[kind]) return { url: `${base}/BurrowCinema/Arr/${kind}/api`, headers: { Authorization: authorization } }
+    return own && { url: `${own.url}/api/v3`, headers: { 'X-Api-Key': own.apiKey } }
+  }
+
   const arr = async (kind: ArrKind) => {
     const settings = await readPref<Settings>('burrowcinema-settings', 'settings', {})
-    const config = settings.arr?.[kind]
-    if (!config) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} ist in Burrow Cinema nicht eingerichtet (Einstellungen in der App).`)
+    const config = await arrConnection(kind, settings.arr?.[kind])
+    if (!config) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} ist in Burrow Cinema nicht eingerichtet (im Burrow Cinema Plugin von Jellyfin oder in den Einstellungen der App).`)
     const label = kind === 'radarr' ? 'Radarr' : 'Sonarr'
     const fetchArr = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-      const res = await fetch(`${config.url}/api/v3${path}`, { ...init, headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' } }).catch(() => {
-        throw new Error(`${label} ist vom Burrow Cinema Server aus nicht erreichbar (${config.url}).`)
+      const res = await fetch(config.url + path, { ...init, headers: { ...config.headers, 'Content-Type': 'application/json' } }).catch(() => {
+        throw new Error(`${label} ist vom Burrow Cinema Server aus nicht erreichbar.`)
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { errorMessage?: string }[] | { message?: string } | null
