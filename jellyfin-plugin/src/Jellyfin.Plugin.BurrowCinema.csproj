@@ -5,9 +5,11 @@
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
     <RootNamespace>Jellyfin.Plugin.BurrowCinema</RootNamespace>
     <JellyfinVersion Condition="'$(TargetFramework)' == 'net9.0'">10.11.0</JellyfinVersion>
+    <SqliteVersion Condition="'$(TargetFramework)' == 'net9.0'">9.0.0</SqliteVersion>
     <JellyfinVersion Condition="'$(TargetFramework)' == 'net10.0'">12.0.0</JellyfinVersion>
+    <SqliteVersion Condition="'$(TargetFramework)' == 'net10.0'">10.0.0</SqliteVersion>
     <!-- Raise the first three numbers for a release. The last one makes Jellyfin 12 prefer its own build. -->
-    <Release>1.0.0</Release>
+    <Release>1.1.0</Release>
     <Version Condition="'$(TargetFramework)' == 'net9.0'">$(Release).11</Version>
     <Version Condition="'$(TargetFramework)' == 'net10.0'">$(Release).12</Version>
     <Nullable>enable</Nullable>
@@ -22,8 +24,12 @@
 
   <ItemGroup>
     <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <!-- Jellyfin brings SQLite along; the plugin stays a single file. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="$(SqliteVersion)" ExcludeAssets="runtime" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="config.html" />
+    <EmbeddedResource Include="Mcp/tools.json" LogicalName="tools.json" />
+    <EmbeddedResource Include="Mcp/login.html" LogicalName="login.html" />
   </ItemGroup>
 
 </Project>

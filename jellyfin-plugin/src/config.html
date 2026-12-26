@@ -4,18 +4,24 @@
       <h1>Burrow Cinema</h1>
       <p data-text="intro"></p>
       <template id="burrowFields">
+        <p class="fieldDescription"></p>
         <div class="inputContainer">
-          <label class="inputLabel" style="display: block"><span data-text="url"></span><input name="url" type="url" required class="emby-input" style="width: 100%" /></label>
+          <label class="inputLabel" style="display: block"><span class="burrowUrlLabel"></span><input name="url" type="url" required class="emby-input" style="width: 100%" /></label>
         </div>
         <div class="inputContainer">
-          <label class="inputLabel" style="display: block"><span data-text="key"></span><input name="key" type="password" autocomplete="new-password" class="emby-input" style="width: 100%" /></label>
+          <label class="inputLabel" style="display: block"><span class="burrowKeyLabel"></span><input name="key" type="password" autocomplete="new-password" class="emby-input" style="width: 100%" /></label>
         </div>
         <p class="burrowState" role="status"></p>
-        <button type="submit" class="emby-button raised button-submit" data-text="save"></button>
-        <button type="button" class="emby-button raised burrowRemove" data-text="remove"></button>
+        <button type="submit" class="emby-button raised button-submit"></button>
+        <button type="button" class="emby-button raised burrowRemove"></button>
       </template>
       <form data-kind="radarr" class="burrowForm"><h2>Radarr</h2></form>
       <form data-kind="sonarr" class="burrowForm"><h2>Sonarr</h2></form>
+      <form data-kind="tmdb" class="burrowForm"><h2>TMDB</h2></form>
+      <h2>Claude</h2>
+      <p data-text="mcp"></p>
+      <p><code class="burrowMcp"></code></p>
+      <form data-kind="import" class="burrowForm"><h2 data-text="importTitle"></h2></form>
     </div>
   </div>
   <script type="text/javascript">
@@ -25,28 +31,44 @@
       const german = (document.documentElement.lang || navigator.language).startsWith('de')
       const text = german
         ? {
-            intro: 'Einmal hier eintragen, danach können alle Benutzer dieses Jellyfin Servers in Burrow Cinema Titel anfragen. Die API Keys bleiben auf dem Server.',
+            intro: 'Einmal hier eintragen, danach gilt es für alle Benutzer dieses Jellyfin Servers in Burrow Cinema. Die Zugänge bleiben auf dem Server.',
             url: 'Adresse, wie Jellyfin sie erreicht',
             key: 'API Key (Settings, General, Security)',
+            token: 'API Key oder API Lesezugriffstoken',
+            tmdb: 'Für die Seite Entdecken. Kostenlos auf themoviedb.org, in den Einstellungen des Kontos unter API.',
             stored: 'gespeichert, nur zum Ändern neu eingeben',
             save: 'Testen und speichern',
             remove: 'Trennen',
             connected: 'Verbunden',
             off: 'Nicht eingerichtet',
+            mcp: 'Diese Adresse in Claude als eigenen Connector eintragen. Jeder meldet sich dort mit seinem Jellyfin Konto an. Jellyfin muss dafür aus dem Internet über https erreichbar sein.',
+            importTitle: 'Daten vom alten Burrow Cinema Server',
+            import: 'Übernimmt einmalig Auslosungen, geteilte Ordner und Swipe Antworten. Was hier schon liegt, bleibt unverändert.',
+            importUrl: 'Adresse des alten Servers',
+            importButton: 'Übernehmen',
+            imported: (n) => 'Übernommen: ' + n.draws + ' Auslosungen, ' + n.folders + ' Ordner, ' + n.swipes + ' Swipe Antworten',
           }
         : {
-            intro: 'Enter these once and every user of this Jellyfin server can request titles in Burrow Cinema. The API keys stay on the server.',
+            intro: 'Enter these once and they work for every user of this Jellyfin server in Burrow Cinema. The keys stay on the server.',
             url: 'Address as Jellyfin reaches it',
             key: 'API key (Settings, General, Security)',
+            token: 'API key or API read access token',
+            tmdb: 'For the Discover page. Free on themoviedb.org, in the settings of your account under API.',
             stored: 'stored, enter only to change it',
             save: 'Test and save',
             remove: 'Disconnect',
             connected: 'Connected',
             off: 'Not set up',
+            mcp: 'Add this address to Claude as a custom connector. Everyone signs in there with their own Jellyfin account. Jellyfin has to be reachable from the internet over https.',
+            importTitle: 'Data of the old Burrow Cinema server',
+            import: 'Takes over draws, shared folders and swipe answers once. What is already here stays as it is.',
+            importUrl: 'Address of the old server',
+            importButton: 'Take over',
+            imported: (n) => 'Taken over: ' + n.draws + ' draws, ' + n.folders + ' folders, ' + n.swipes + ' swipe answers',
           }
 
       const call = async (method, path, body) => {
-        const response = await fetch(ApiClient.getUrl('BurrowCinema/Arr' + path), {
+        const response = await fetch(ApiClient.getUrl('BurrowCinema/' + path), {
           method,
           headers: { 'Content-Type': 'application/json', Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
           body: body && JSON.stringify(body),
@@ -57,14 +79,24 @@
         return data
       }
 
+      // What each form shows and where it goes. Without a url or key text that field is left out.
+      const arr = (port) => ({ url: text.url, key: text.key, placeholder: port, path: (kind) => 'Arr/' + kind, body: (form) => ({ url: form.url.value, apiKey: form.key.value }) })
+      const kinds = {
+        radarr: arr('http://radarr:7878'),
+        sonarr: arr('http://sonarr:8989'),
+        tmdb: { hint: text.tmdb, key: text.token, path: () => 'tmdb', body: (form) => ({ token: form.key.value }) },
+        import: { hint: text.import, url: text.importUrl, placeholder: 'https://…' },
+      }
       const forms = [...page.querySelectorAll('.burrowForm')]
-      page.querySelector('[data-text=intro]').textContent = text.intro
+      for (const element of page.querySelectorAll('[data-text]')) element.textContent = text[element.dataset.text]
+      page.querySelector('.burrowMcp').textContent = ApiClient.getUrl('BurrowCinema/mcp')
 
       const load = async () => {
-        const status = await call('GET', '')
+        const status = await call('GET', 'Arr')
         for (const form of forms) {
           const server = status[form.dataset.kind]
-          form.url.value = server?.url ?? ''
+          if (form.dataset.kind === 'import') continue
+          if (form.url) form.url.value = server?.url ?? ''
           form.key.value = ''
           form.key.placeholder = server ? text.stored : ''
           form.querySelector('.burrowState').textContent = server ? text.connected : text.off
@@ -73,20 +105,32 @@
 
       for (const form of forms) {
         const { kind } = form.dataset
+        const { hint, url, key, placeholder, path, body } = kinds[kind]
         form.append(page.querySelector('#burrowFields').content.cloneNode(true))
-        form.url.placeholder = 'http://' + kind + (kind === 'radarr' ? ':7878' : ':8989')
-        for (const element of form.querySelectorAll('[data-text]')) element.textContent = text[element.dataset.text]
         const state = form.querySelector('.burrowState')
+        const remove = form.querySelector('.burrowRemove')
+        form.querySelector('.fieldDescription').textContent = hint ?? ''
+        form.querySelector('.burrowUrlLabel').textContent = url
+        form.querySelector('.burrowKeyLabel').textContent = key
+        form.querySelector('[type=submit]').textContent = path ? text.save : text.importButton
+        remove.textContent = text.remove
+        if (placeholder) form.url.placeholder = placeholder
+        if (!url) form.url.closest('.inputContainer').remove()
+        if (!key) form.key.closest('.inputContainer').remove()
+        if (!path) remove.remove()
+
         const run = (action) => action().catch((error) => (state.textContent = error.message))
+        const save = async () => {
+          const { version } = await call('PUT', path(kind), body(form))
+          await load()
+          if (version) state.textContent = text.connected + ' (' + version + ')'
+        }
+        const takeOver = async () => (state.textContent = text.imported(await call('POST', 'import', { url: form.url.value })))
         form.addEventListener('submit', (event) => {
           event.preventDefault()
-          run(async () => {
-            const { version } = await call('PUT', '/' + kind, { url: form.url.value, apiKey: form.key.value })
-            await load()
-            state.textContent = text.connected + ' (' + version + ')'
-          })
+          run(path ? save : takeOver)
         })
-        form.querySelector('.burrowRemove').addEventListener('click', () => run(() => call('DELETE', '/' + kind).then(load)))
+        remove.addEventListener('click', () => run(() => call('DELETE', path(kind)).then(load)))
       }
 
       load()

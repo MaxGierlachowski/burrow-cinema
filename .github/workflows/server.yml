@@ -40,7 +40,7 @@ jobs:
           node .github/scripts/mcp-flow.mjs
         env:
           NODE_NO_WARNINGS: 1
-          MOCK_ARR_PLUGIN: ${{ matrix.plugin }}
+          MOCK_PLUGIN: ${{ matrix.plugin }}
 
       - name: Run the swipe answers
         run: node .github/scripts/taste-flow.mjs

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { ChartColumn, Plus, Server } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
+import { ChartColumn, Plus } from 'lucide-react-native'
+import { useEffect } from 'react'
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native'
-import { describeStatus, DRAW_FRESH, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
+import { describeStatus, DRAW_FRESH, dataServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
 import { plural } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
@@ -12,16 +12,15 @@ import { ProgressBar, SectionTitle } from '@/components/draws/DrawParts'
 import { useManualRefresh } from '@/components/draws/useManualRefresh'
 import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/PosterCard'
+import { PluginGuide } from '@/components/PluginGuide'
 import { PageHeader, Screen } from '@/components/Screen'
-import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
-import { SheetInput } from '@/components/ui/sheet-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { registerBackgroundCheck } from '@/lib/backgroundTask'
 import { haptic } from '@/lib/haptics'
 import { askOnce, onDrawsFetched } from '@/lib/notifications'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 const SECTIONS: { status: DrawStatus; title: string }[] = [
@@ -78,31 +77,11 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
   )
 }
 
-function ConnectServer({ onConnected }: { onConnected: () => void }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button size="lg" icon={Server} onPress={() => setOpen(true)}>
-        {t('Server verbinden')}
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen} title={t('Auslosung Server verbinden')} description={DRAW_SERVER_HINT}>
-        <DrawServerForm
-          InputComponent={SheetInput}
-          onChange={() => {
-            setOpen(false)
-            onConnected()
-          }}
-        />
-      </Sheet>
-    </>
-  )
-}
-
 const newDraw = () => router.push('/draws/new')
 
 export default function Draws() {
   const session = useSession()
-  const [server, setServer] = useState(getDrawServer)
+  const available = !!dataServer()
   const query = useQuery({
     queryKey: ['draws'],
     queryFn: async () => {
@@ -110,7 +89,7 @@ export default function Draws() {
       onDrawsFetched(session.userId, draws)
       return draws
     },
-    enabled: !!server,
+    enabled: available,
     ...DRAW_FRESH,
     refetchInterval: 60_000,
   })
@@ -126,16 +105,16 @@ export default function Draws() {
       .catch(() => undefined)
   }, [])
 
-  if (!server) {
+  if (!available) {
     return (
       <Screen className="px-4">
         <PageHeader title={t('Auslosung')} />
         <EmptyState
           icon={BurrowMark}
           title={t('Gemeinsam aussuchen')}
-          text={t('Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den Burrow Cinema Server.')}
+          text={`${t('Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben.')} ${PLUGIN_HINT}`}
         >
-          <ConnectServer onConnected={() => setServer(getDrawServer())} />
+          <PluginGuide />
         </EmptyState>
       </Screen>
     )

@@ -57,11 +57,7 @@ export function ArrTitle({ source, id, why, extraActions, children }: Props) {
     const saved = folders.flatMap((f) => f.items).find((i) => i.key === `${source}:${id}`)
     return (
       <DetailMessage>
-        <EmptyState icon={CloudOff} title={saved?.title ?? t('Titel nicht verfügbar')} text={error?.message}>
-          <Button variant="secondary" onPress={() => router.navigate('/settings')}>
-            {t('Einstellungen öffnen')}
-          </Button>
-        </EmptyState>
+        <EmptyState icon={CloudOff} title={saved?.title ?? t('Titel nicht verfügbar')} text={error?.message} />
       </DetailMessage>
     )
   }

@@ -1,12 +1,11 @@
 import { router } from 'expo-router'
-import { Bug, CircleCheck, KeyRound, LogOut, MessageCircle, Scale } from 'lucide-react-native'
+import { Bug, KeyRound, LogOut, MessageCircle, Scale } from 'lucide-react-native'
 import { useMutation } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner-native'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
-import { ARR_LABEL, canSetUpArr, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
-import { getDrawServer } from '@shared/draws'
+import { mcpAddress } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { supportAvailable } from '@shared/support'
 import { AnalyticsCard } from '@/components/AnalyticsConsent'
@@ -14,9 +13,7 @@ import { NotificationsCard } from '@/components/draws/NotificationsCard'
 import { BackButton } from '@/components/media/DetailLayout'
 import { PlaybackSettingsCard } from '@/components/player/PlaybackSettingsCard'
 import { PageHeader, Screen } from '@/components/Screen'
-import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
 import { DiscoverCard } from '@/components/settings/DiscoverCard'
-import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
 import { PasswordSheet } from '@/components/settings/PasswordSheet'
 import { PlayDefaultsCard } from '@/components/settings/PlayDefaultsCard'
@@ -24,7 +21,6 @@ import { UpdateCard } from '@/components/settings/UpdateCard'
 import { selfUpdates } from '@/lib/appUpdate'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
-import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { diagnosticsAvailable, sendDiagnostics } from '@/lib/diagnostics'
 import { features } from '@/lib/features'
@@ -32,74 +28,35 @@ import { cancelAllReminders } from '@/lib/notifications'
 import { isTV, tvPageScrollProps } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
-function ConnectedTitle({ children, connected }: { children: string; connected: boolean }) {
-  return (
-    <View className="flex-row items-center gap-2">
-      <CardTitle>{children}</CardTitle>
-      {connected && <Icon as={CircleCheck} color="like" size={16} />}
-    </View>
-  )
-}
-
-function SettingsCard({ title, connected, hint, children }: { title: string; connected: boolean; hint: string; children?: ReactNode }) {
-  return (
-    <Card>
-      <ConnectedTitle connected={connected}>{title}</ConnectedTitle>
-      <CardDescription>{hint}</CardDescription>
-      {children}
-    </Card>
-  )
-}
-
-function ArrCard({ kind }: { kind: ArrKind }) {
-  const [connected, setConnected] = useState(() => Boolean(getArrSettings()[kind]))
-  return (
-    <SettingsCard title={ARR_LABEL[kind]} connected={connected} hint={ARR_HINT(kind)}>
-      {canSetUpArr() && <ArrForm kind={kind} onChange={setConnected} />}
-    </SettingsCard>
-  )
-}
-
-function DrawServerCard() {
-  const [connected, setConnected] = useState(() => Boolean(getDrawServer()))
-  return (
-    <SettingsCard title={t('Auslosung')} connected={connected} hint={DRAW_SERVER_HINT}>
-      <DrawServerForm onChange={setConnected} />
-    </SettingsCard>
-  )
-}
-
-/** The MCP address of the Burrow Cinema server, for Claude and other MCP clients. Long press copies it. */
+/** The MCP address of the Burrow Cinema plugin, for Claude and other MCP clients. Long press copies it. */
 function McpCard() {
-  const server = getDrawServer()
-  if (!server) return null
+  const address = mcpAddress()
+  if (!address) return null
   return (
     <Card>
       <CardTitle>{t('Claude verbinden')}</CardTitle>
       <CardDescription>
-        {t('In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.')}
+        {t('In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden. Dafür muss Jellyfin aus dem Internet erreichbar sein.')}
       </CardDescription>
       <Text selectable className="rounded-lg bg-muted px-3 py-2.5 font-mono text-sm">
-        {`${server}/mcp`}
+        {address}
       </Text>
     </Card>
   )
 }
 
-/** After a crash without a report: sends the Android log of the last run to the Burrow Cinema server. */
+/** After a crash without a report: sends the Android log of the last run to the Burrow Cinema team. */
 function DiagnosticsCard() {
-  const session = useSession()
   const send = useMutation({
-    mutationFn: () => sendDiagnostics(session),
+    mutationFn: sendDiagnostics,
     onSuccess: () => toast.success(t('Protokoll gesendet')),
     onError: (err) => toast.error(t`Senden fehlgeschlagen: ${err.message}`),
   })
-  if (!getDrawServer()) return null
   return (
     <Card>
       <CardTitle>{t('Absturz melden')}</CardTitle>
       <CardDescription>
-        {t('Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den Burrow Cinema Server schicken.')}
+        {t('Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an uns schicken.')}
       </CardDescription>
       <Button variant="secondary" size="lg" icon={Bug} loading={send.isPending} onPress={() => send.mutate()}>
         {t('Protokoll senden')}
@@ -200,16 +157,13 @@ export default function Settings() {
               <PlaybackSettingsCard />
               <JellyfinCard />
               {!isTV && features.quickConnect && !demo && <TvConnectCard />}
-              <ArrCard kind="radarr" />
-              <ArrCard kind="sonarr" />
               <PlayDefaultsCard />
               <DiscoverCard />
-              <DrawServerCard />
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
               {selfUpdates && <UpdateCard />}
               {supportAvailable() && <SupportCard />}
-              {diagnosticsAvailable && <DiagnosticsCard />}
+              {diagnosticsAvailable() && <DiagnosticsCard />}
               <AnalyticsCard />
               {Platform.OS === 'ios' && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">

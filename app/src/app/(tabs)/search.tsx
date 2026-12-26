@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Mic, Search as SearchIcon, X } from 'lucide-react-native'
+import { Mic, Search as SearchIcon, X } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { ARR_LABEL, canSetUpArr, getArrSettings, searchArr, type ArrItem, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, getArrSettings, searchArr, type ArrItem, type ArrKind } from '@shared/arr'
 import { fromArr, fromJellyfin } from '@shared/folders'
 import { useSession } from '@shared/hooks/useAuth'
 import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
-import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
 import { DiscoverFeed } from '@/components/discover/DiscoverFeed'
 import { EmptyState } from '@/components/EmptyState'
@@ -17,18 +16,14 @@ import { MediaCard, PersonCard } from '@/components/media/MediaCard'
 import { WrapGrid } from '@/components/media/WrapGrid'
 import { PosterCard, PosterGridSkeleton } from '@/components/PosterCard'
 import { PageHeader, Screen } from '@/components/Screen'
-import { ArrForm, ARR_HINT } from '@/components/settings/ArrForm'
 import { useSystemSearchText } from '@/components/tv/AppleTvTabs'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
-import { Sheet } from '@/components/ui/sheet'
-import { SheetInput } from '@/components/ui/sheet-input'
 import { Text } from '@/components/ui/text'
-import { haptic } from '@/lib/haptics'
 import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
 import { listen, voiceAvailable } from '@/lib/voice'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 function useDebounced(value: string, delay = 400) {
@@ -57,24 +52,6 @@ function Skeletons() {
   )
 }
 
-/** Inline, tappable product name inside a sentence; opens the connection sheet. */
-function ArrLink({ kind, connected, onPress }: { kind: ArrKind; connected: boolean; onPress: (kind: ArrKind) => void }) {
-  return (
-    <Text
-      accessibilityRole="link"
-      onPress={() => {
-        haptic.tap()
-        onPress(kind)
-      }}
-      className="text-sm font-medium text-primary underline"
-    >
-      {ARR_LABEL[kind]}
-      {connected && ' '}
-      {connected && <CheckCircle2 size={14} color={colors.like} />}
-    </Text>
-  )
-}
-
 /** TV: microphone next to the search field, opens the system voice input. */
 function VoiceButton({ onResult }: { onResult: (text: string) => void }) {
   const [busy, setBusy] = useState(false)
@@ -97,34 +74,6 @@ function VoiceButton({ onResult }: { onResult: (text: string) => void }) {
         }
       }}
     />
-  )
-}
-
-function ArrSheet({
-  kind,
-  open,
-  onOpenChange,
-  onChange,
-}: {
-  kind: ArrKind
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onChange: () => void
-}) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={canSetUpArr() ? t`${ARR_LABEL[kind]} verbinden` : ARR_LABEL[kind]} description={ARR_HINT(kind)}>
-      {canSetUpArr() && (
-        <ArrForm
-          key={kind}
-          kind={kind}
-          InputComponent={SheetInput}
-          onChange={() => {
-            onOpenChange(false)
-            onChange()
-          }}
-        />
-      )}
-    </Sheet>
   )
 }
 
@@ -206,14 +155,7 @@ export default function Search() {
   const systemText = useSystemSearchText()
   const input = systemText ?? ownInput
   const term = useDebounced(input.trim())
-  const [arr, setArr] = useState(getArrSettings)
-  const [sheetKind, setSheetKind] = useState<ArrKind>('radarr')
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const refreshArr = () => setArr(getArrSettings())
-  const openArr = (kind: ArrKind) => {
-    setSheetKind(kind)
-    setSheetOpen(true)
-  }
+  const arr = getArrSettings()
 
   const library = useQuery({
     queryKey: ['search', term],
@@ -278,24 +220,8 @@ export default function Search() {
             <EmptyState
               icon={BurrowMark}
               title={t('Was möchtest du finden?')}
-              text={
-                <>
-                  {t('Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in')}{' '}
-                  <ArrLink kind="radarr" connected={!!arr.radarr} onPress={openArr} /> {t('und')}{' '}
-                  <ArrLink kind="sonarr" connected={!!arr.sonarr} onPress={openArr} />.
-                </>
-              }
+              text={t('Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in Radarr und Sonarr.')}
             />
-            {canSetUpArr() && (
-              // Inline text links cannot take the remote focus, so the TV gets buttons for them.
-              <View className="mt-4 flex-row justify-center gap-3">
-                {(['radarr', 'sonarr'] as const).map((kind) => (
-                  <Button key={kind} variant="secondary" icon={arr[kind] ? CheckCircle2 : undefined} onPress={() => openArr(kind)}>
-                    {t`${ARR_LABEL[kind]} verbinden`}
-                  </Button>
-                ))}
-              </View>
-            )}
           </View>
         )}
 
@@ -344,13 +270,11 @@ export default function Search() {
         {searching && !arr.radarr && !arr.sonarr && (
           <View className="mt-8 rounded-xl border border-border bg-card p-4">
             <Text className="text-sm text-muted-foreground">
-              {t('Verbinde')} <ArrLink kind="radarr" connected={false} onPress={openArr} /> {t('oder')}{' '}
-              <ArrLink kind="sonarr" connected={false} onPress={openArr} />{t(', um auch Titel zu finden, die noch nicht heruntergeladen sind.')}
+              {t('Mit Radarr und Sonarr findest du auch Titel, die noch nicht heruntergeladen sind.')} {PLUGIN_HINT}
             </Text>
           </View>
         )}
       </ScrollView>
-      <ArrSheet kind={sheetKind} open={sheetOpen} onOpenChange={setSheetOpen} onChange={refreshArr} />
     </Screen>
   )
 }

@@ -13,7 +13,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Toaster } from 'sonner-native'
-import { rememberBundledServer } from '@shared/draws'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
 import { AnalyticsConsentSheet } from '@/components/AnalyticsConsent'
 import { BootSplash } from '@/components/BootSplash'
@@ -62,14 +61,10 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 function RootNavigator({ onReady }: { onReady: () => void }) {
   const { session } = useAuth()
-  // Radarr, Sonarr and server settings live in the Jellyfin profile; load them before any screen reads them.
+  // The settings and what the plugin offers come from Jellyfin; load them before any screen reads them.
   const settings = useQuery({
     queryKey: ['user-settings', session?.userId],
-    queryFn: async () => {
-      const result = await syncSettings(session!)
-      rememberBundledServer()
-      return result
-    },
+    queryFn: () => syncSettings(session!),
     enabled: !!session,
     staleTime: Infinity,
   })

@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Compass, Layers, Play, Settings, Sparkles, ThumbsDown, WandSparkles } from 'lucide-react-native'
+import { Compass, Layers, Play, Sparkles, ThumbsDown, WandSparkles } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Row } from '@/components/media/DetailLayout'
 import { Segmented } from '@/components/media/Segmented'
 import { Poster, PosterGridSkeleton } from '@/components/PosterCard'
+import { PluginGuide } from '@/components/PluginGuide'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -20,6 +21,7 @@ import { haptic } from '@/lib/haptics'
 import { discoverHref } from '@/lib/routes'
 import { isTV, TV } from '@/lib/tv'
 import { FactChips, Kicker, PickCard, pickFacts, RankCard, RANK_WIDTH, ReasonTag, usePickDetails } from './parts'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 type KindFilter = 'all' | 'movie' | 'tv'
@@ -40,17 +42,11 @@ export function useHideWithToast() {
   }
 }
 
-/** Without a source there is nothing to discover; says what to set up. */
+/** Without a source there is nothing to discover; says who sets it up. */
 export function NoSource() {
   return (
-    <EmptyState
-      icon={Compass}
-      title={t('Entdecken einrichten')}
-      text={t('Für neue Filme und Serien braucht die App eine Quelle: einen eigenen TMDB Key, Seerr oder den Burrow Cinema Server mit TMDB Key.')}
-    >
-      <Button variant="secondary" icon={Settings} onPress={() => router.push('/settings')}>
-        {t('Einstellungen öffnen')}
-      </Button>
+    <EmptyState icon={Compass} title={t('Entdecken einrichten')} text={`${t('Neue Filme und Serien kommen von TMDB.')} ${PLUGIN_HINT}`}>
+      <PluginGuide />
     </EmptyState>
   )
 }

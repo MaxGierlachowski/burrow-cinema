@@ -533,6 +533,22 @@ def swipe_cards():
     to_tabs()
 
 
+def draw():
+    """Diana's draw in the Jellyfin plugin (mock-plugin.cjs): open it from the tab and swipe through both titles."""
+    tap_text('Auslosung', last=True)
+    if not check('draw: Kinoabend is listed', wait_for('Kinoabend', 15), str(texts()[:12])):
+        return
+    step('draw')
+    tap_text('Kinoabend')
+    if check('draw: a card shows', wait_for('Will ich sehen', 15), str(texts()[:12])):
+        shot('draw')
+        tap_text('Will ich sehen')
+        time.sleep(2)
+        tap_text('Will ich sehen')
+        check('draw: all titles are rated', wait_for('Alles bewertet', 10), str(texts()[:12]))
+    to_tabs()
+
+
 def folder_sheets():
     tap_text('Bibliothek', last=True)
     time.sleep(3)
@@ -1113,6 +1129,7 @@ if __name__ == '__main__':
     login_and_tabs()
     discover()
     swipe_cards()
+    draw()
     folder_sheets()
     home_rows()
     genre_filter()

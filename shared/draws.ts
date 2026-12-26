@@ -1,8 +1,8 @@
 import type { FolderItem } from './folders'
 import { authHeader, type Session } from './jellyfin'
-import { normalizeUrl } from './storage'
 import { getPlatform } from './platform'
-import { getSettings, updateSettings } from './userSettings'
+import { PLUGIN_PATH } from './plugin'
+import { getPlugin, getSession, getSettings } from './userSettings'
 import { locale, t } from './i18n'
 
 export type DrawStatus = 'scheduled' | 'running' | 'ended'
@@ -52,31 +52,36 @@ export type NewDraw = {
   items: FolderItem[]
 }
 
-export const getDrawServer = () => getSettings().drawServer || getPlatform().bundledServer || ''
-export const setDrawServer = (url: string | null) => updateSettings({ drawServer: url ? normalizeUrl(url) : undefined })
+/** The Burrow Cinema server from before the plugin. */
+const oldServer = () => getSettings().drawServer || getPlatform().bundledServer
 
-/** Remember the address of the all in one container, so other devices and the native app find the server too. */
-export function rememberBundledServer() {
-  const bundled = getPlatform().bundledServer
-  if (bundled && !getSettings().drawServer) setDrawServer(bundled).catch(() => undefined)
+/** Where draws, shared folders and swipe answers live: the plugin of Jellyfin, until then the old server. */
+export function dataServer() {
+  if (getPlugin()?.tmdb !== undefined) return getSession()!.server + PLUGIN_PATH
+  const old = oldServer()
+  return old && `${old}/api`
 }
 
-export async function testDrawServer(url: string) {
-  const res = await fetch(`${normalizeUrl(url)}/api/health`)
-  if (!res.ok) throw new Error(t`Fehler ${res.status}`)
+/** Who asks TMDB with the token of the admin. */
+export function tmdbServer() {
+  if (getPlugin()?.tmdb) return dataServer()
+  const old = oldServer()
+  return old && `${old}/api`
 }
 
-/** Call to the Burrow Cinema server (draws, shared folders), signed in with the Jellyfin token. */
-export async function api<T>(s: Session, path: string, init: RequestInit = {}): Promise<T> {
-  const server = getDrawServer()
-  if (!server) throw new Error(t('Der Auslosung Server ist auf diesem Gerät nicht eingerichtet'))
-  const res = await fetch(`${server}/api${path}`, {
+/** The address for Claude and other MCP clients. */
+export const mcpAddress = () => dataServer()?.replace(/\/api$/, '').concat('/mcp')
+
+/** Call to one of these servers, signed in with the Jellyfin token. */
+export async function api<T>(s: Session, path: string, init: RequestInit = {}, server = dataServer()): Promise<T> {
+  if (!server) throw new Error(t('Dafür braucht es das Burrow Cinema Plugin in Jellyfin'))
+  const res = await fetch(server + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', Authorization: authHeader(s.token) },
   })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.message ?? t`Fehler ${res.status}`)
+    throw new Error(body?.message ? t(body.message) : t`Fehler ${res.status}`)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }

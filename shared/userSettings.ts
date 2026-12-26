@@ -1,15 +1,16 @@
 import type { ArrKeys, ArrKind, RequestOptions } from './arr'
-import { loadArrPlugin, type ArrPlugin } from './arrPlugin'
 import type { DiscoverSettings } from './discover/types'
 import type { PlayDefaults } from './playFlow'
 import { getCustomPref, setCustomPref, type Session } from './jellyfin'
+import { loadPlugin, type Plugin } from './plugin'
 import { load, save } from './storage'
 import { t } from './i18n'
 
 /** Settings that follow the Jellyfin user to every device. */
 export type UserSettings = {
-  /** Own keys, only for servers without the Burrow Cinema plugin (arrPlugin.ts). */
+  /** Own keys from before the Burrow Cinema plugin (plugin.ts). They count until the plugin takes over. */
   arr?: ArrKeys
+  /** The Burrow Cinema server from before the plugin, which kept draws and shared folders. */
   drawServer?: string
   lastRequest?: Partial<Record<ArrKind, RequestOptions>>
   /** Defaults of the Abspielen button for titles that are not in Jellyfin yet. */
@@ -22,7 +23,7 @@ const PREF_DOC = 'burrowcinema-settings'
 const PREF_KEY = 'settings'
 const LEGACY_KEYS = ['bc.arr', 'bc.drawServer', 'bc.request.radarr', 'bc.request.sonarr']
 
-let current: { session: Session; settings: UserSettings; plugin: ArrPlugin | null } | null = null
+let current: { session: Session; settings: UserSettings; plugin: Plugin | null } | null = null
 
 const cacheKey = (s: Session) => `bc.settings.${s.userId}`
 
@@ -44,7 +45,7 @@ const hasValues = (s: UserSettings) => Boolean(s.arr && Object.keys(s.arr).lengt
 
 /** Loads the user's settings from Jellyfin, falling back to the local copy when offline. Never throws. */
 export async function syncSettings(session: Session): Promise<UserSettings> {
-  const loadingPlugin = loadArrPlugin(session)
+  const loadingPlugin = loadPlugin(session)
   let settings = load<UserSettings>(cacheKey(session), {})
   const legacy = takeLegacy()
   try {
@@ -65,21 +66,20 @@ export async function syncSettings(session: Session): Promise<UserSettings> {
 
 /** Removes the user's own keys for what the plugin serves, from this device and from the Jellyfin profile. */
 async function dropOwnKeys() {
-  const { radarr, sonarr } = current?.settings.arr ?? {}
-  const { plugin } = current ?? {}
-  if (!(plugin?.radarr && radarr) && !(plugin?.sonarr && sonarr)) return
-  await updateSettings({ arr: { radarr: plugin.radarr ? undefined : radarr, sonarr: plugin.sonarr ? undefined : sonarr } })
-}
-
-export async function refreshArrPlugin() {
-  if (!current) return
-  current.plugin = await loadArrPlugin(current.session)
-  await dropOwnKeys().catch(() => undefined)
+  const { settings, plugin } = current!
+  const { radarr, sonarr } = settings.arr ?? {}
+  const { tmdb, seerr, ...discover } = settings.discover ?? {}
+  const change: Partial<UserSettings> = {}
+  if ((plugin?.radarr && radarr) || (plugin?.sonarr && sonarr)) {
+    change.arr = { radarr: plugin.radarr ? undefined : radarr, sonarr: plugin.sonarr ? undefined : sonarr }
+  }
+  if (plugin?.tmdb && (tmdb || seerr)) change.discover = discover
+  if (Object.keys(change).length) await updateSettings(change)
 }
 
 export const getSettings = (): UserSettings => current?.settings ?? {}
 export const getSession = () => current?.session
-export const getArrPlugin = () => current?.plugin ?? null
+export const getPlugin = () => current?.plugin ?? null
 
 export function clearSettings() {
   current = null

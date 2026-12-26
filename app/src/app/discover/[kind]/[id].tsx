@@ -18,6 +18,7 @@ import { TrailerButton } from '@/components/media/TrailerButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 /** More like this, without what is in the library. */
@@ -114,9 +115,7 @@ export default function DiscoverTitle() {
         <View className="gap-3">
           {why}
           <Text className="text-sm text-muted-foreground">
-            {kind === 'movie'
-              ? t('Verbinde Radarr in den Einstellungen, um den Film anzufragen und abzuspielen.')
-              : t('Verbinde Sonarr in den Einstellungen, um die Serie anzufragen und abzuspielen.')}
+            {kind === 'movie' ? t('Anfragen und Abspielen geht mit Radarr.') : t('Anfragen und Abspielen geht mit Sonarr.')} {PLUGIN_HINT}
           </Text>
         </View>
       }

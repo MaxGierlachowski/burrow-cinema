@@ -19,6 +19,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public ArrServer Radarr { get; set; } = new();
 
     public ArrServer Sonarr { get; set; } = new();
+
+    /// <summary>API key (v3) or read access token (v4) of TMDB.</summary>
+    public string TmdbToken { get; set; } = string.Empty;
+
+    /// <summary>Only for a mirror or a proxy in front of TMDB.</summary>
+    public string TmdbUrl { get; set; } = "https://api.themoviedb.org/3";
 }
 
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
@@ -35,7 +41,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override Guid Id => Guid.Parse("b9f0c0c5-3a5e-4a53-9d0b-5e6c1a7f2d84");
 
-    public override string Description => "Radarr and Sonarr for every user of Burrow Cinema, without sharing the API keys.";
+    public override string Description => "Everything Burrow Cinema needs next to Jellyfin: requests through Radarr and Sonarr, Discover with TMDB, draws, shared folders and Claude.";
 
     public IEnumerable<PluginPageInfo> GetPages() =>
         [new PluginPageInfo { Name = "BurrowCinema", EmbeddedResourcePath = $"{GetType().Namespace}.config.html" }];

@@ -48,7 +48,10 @@ if mode == 'phone':
     check('m4 plays after the fallback', max_position('m4') >= 5 * SECOND)
     check('e3 started by Up Next', of('e3', 'playing'))
     check('Radarr and Sonarr only through the Jellyfin plugin', r['pluginArrCalls'] and not r['directArrCalls'], f"{r['pluginArrCalls']} plugin, {r['directArrCalls']} direct")
-    check('own keys removed from the profile', not r['ownArrKeys'], str(r['ownArrKeys']))
+    check('TMDB only through the Jellyfin plugin', r['tmdbRequests'] and not r['directTmdbCalls'], str(r['directTmdbCalls']))
+    check('own keys removed from the profile', not r['ownKeys'], str(r['ownKeys']))
+    check('swipe answers stored in the Jellyfin plugin', any(c.startswith('PUT taste/swipes/') for c in r['pluginDataCalls']), str(r['pluginDataCalls'][:12]))
+    check('vote in the draw stored in the Jellyfin plugin', any(c.startswith('PUT draws/draw-1/swipes/') for c in r['pluginDataCalls']))
     check('TV code authorized', '482913' in r['authorizedCodes'])
 else:
     check('Quick Connect login', r['quickConnectLogins'] >= 1)
@@ -57,7 +60,7 @@ else:
     paused = [e['IsPaused'] for e in of('m1', 'progress')]
     check('m1 paused and resumed', True in paused and False in paused[paused.index(True):])
     check('m1 stopped', of('m1', 'stopped'))
-    check('without the plugin the own keys are used and kept', r['directArrCalls'] and r['ownArrKeys'], str(r['directArrCalls']))
+    check('without the plugin the own keys are used and kept', r['directArrCalls'] and r['directTmdbCalls'] and len(r['ownKeys']) == 3, str(r['ownKeys']))
 
 print(f'== report: {"all checks passed" if not failed else f"{len(failed)} failed"}')
 sys.exit(1 if failed else 0)

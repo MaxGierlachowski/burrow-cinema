@@ -7,7 +7,6 @@ import {
   PenLine,
   Search,
   SearchX,
-  Settings,
   XCircle,
   type LucideIcon,
 } from 'lucide-react-native'
@@ -20,6 +19,7 @@ import { configuredKinds, useHistoryRows, useQueueRows, useSearchRows, useWanted
 import { EmptyState } from '@/components/EmptyState'
 import { Segmented } from '@/components/media/Segmented'
 import { Poster } from '@/components/PosterCard'
+import { PluginGuide } from '@/components/PluginGuide'
 import { PageHeader, Screen } from '@/components/Screen'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Focusable, isTV, tvPageScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 type Tab = 'active' | 'wanted' | 'history'
@@ -221,10 +222,8 @@ export default function Downloads() {
       <Screen>
         <View className="px-4">
           <PageHeader title="Downloads" />
-          <EmptyState icon={Download} title={t('Radarr oder Sonarr verbinden')} text={t('Dann siehst du hier, was gesucht und geladen wird.')}>
-            <Button variant="secondary" icon={Settings} onPress={() => router.push('/settings' as Href)}>
-              {t('Einstellungen öffnen')}
-            </Button>
+          <EmptyState icon={Download} title={t('Hier siehst du, was gesucht und geladen wird')} text={`${t('Dafür braucht es Radarr oder Sonarr.')} ${PLUGIN_HINT}`}>
+            <PluginGuide />
           </EmptyState>
         </View>
       </Screen>

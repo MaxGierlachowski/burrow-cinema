@@ -3,7 +3,6 @@ import { Search as SearchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Page } from '@/components/AppShell'
-import { ArrDialog, ConnectedIcon } from '@/components/ArrConnect'
 import { BurrowMark } from '@/components/BurrowMark'
 import { DiscoverSection } from '@/components/Discover'
 import { EmptyState } from '@/components/EmptyState'
@@ -14,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { useSession } from '@shared/hooks/useAuth'
 import { ARR_LABEL, getArrSettings, searchArr, type ArrKind } from '@shared/arr'
 import { fromArr, fromJellyfin } from '@shared/folders'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { getItems } from '@shared/jellyfin'
 
 function useDebounced(value: string, delay = 400) {
@@ -31,17 +31,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="mb-3 text-lg font-semibold">{title}</h2>
       {children}
     </section>
-  )
-}
-
-function ArrLink({ kind, connected, onChange }: { kind: ArrKind; connected: boolean; onChange: () => void }) {
-  return (
-    <ArrDialog kind={kind} onChange={onChange}>
-      <button className="inline-flex items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4">
-        {ARR_LABEL[kind]}
-        {connected && <ConnectedIcon />}
-      </button>
-    </ArrDialog>
   )
 }
 
@@ -79,8 +68,7 @@ export default function Search() {
   const [params, setParams] = useSearchParams()
   const [input, setInput] = useState(params.get('q') ?? '')
   const term = useDebounced(input.trim())
-  const [arr, setArr] = useState(getArrSettings)
-  const refreshArr = () => setArr(getArrSettings())
+  const arr = getArrSettings()
 
   useEffect(() => setParams(term ? { q: term } : {}, { replace: true }), [term, setParams])
 
@@ -114,13 +102,7 @@ export default function Search() {
           <EmptyState
             icon={BurrowMark}
             title="Was möchtest du finden?"
-            text={
-              <>
-                Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in{' '}
-                <ArrLink kind="radarr" connected={!!arr.radarr} onChange={refreshArr} /> und{' '}
-                <ArrLink kind="sonarr" connected={!!arr.sonarr} onChange={refreshArr} />.
-              </>
-            }
+            text="Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in Radarr und Sonarr."
           />
         </div>
       )}
@@ -145,9 +127,7 @@ export default function Search() {
       {searching && !arr.radarr && !arr.sonarr && (
         <div className="mt-8 rounded-xl border bg-card p-4 text-sm">
           <p className="text-muted-foreground">
-            Verbinde <ArrLink kind="radarr" connected={false} onChange={refreshArr} /> oder{' '}
-            <ArrLink kind="sonarr" connected={false} onChange={refreshArr} />, um auch Titel zu finden, die noch nicht
-            heruntergeladen sind.
+            Mit Radarr und Sonarr findest du auch Titel, die noch nicht heruntergeladen sind. {PLUGIN_HINT}
           </p>
         </div>
       )}
