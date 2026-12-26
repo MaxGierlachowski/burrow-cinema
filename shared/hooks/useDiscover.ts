@@ -14,6 +14,8 @@ import { useTaste } from './useTaste'
 
 const HOUR = 3_600_000
 const AI_FRESH = 12 * HOUR
+// Web research and up to eight rounds with tools take longer than one answer.
+const AI_TIMEOUT = 150_000
 type AiCache = { at: number; wish?: string; picks: Pick[] }
 // Users whose picks were already asked for on their own since the app started.
 const autoAsked = new Set<string>()
@@ -86,16 +88,20 @@ function useAi(deps: AiDeps | undefined) {
       setSteps([])
       const { source, library, feed, learned } = deps
       const name = (id: number) => feed.genres.find((g) => g.id === id)?.name
+      const swiped = new Set(learned?.swipes.map((s) => s.key))
       return runAgent({
         config,
         source,
-        hidden: (title) => library.has(title) || (discoverSettings().hidden ?? []).includes(titleKey(title)),
+        // Every title answered while swiping is known already, also the ones on the watch list.
+        hidden: (title) => library.has(title) || (discoverSettings().hidden ?? []).includes(titleKey(title)) || swiped.has(titleKey(title)),
         genres: feed.genres,
         profile: [
           describeTaste(library.entries, topGenres(feed.taste, 5).map(name).filter((n): n is string => !!n)),
           ...(learned?.swipes.length ? [describeSwipes(learned)] : []),
         ].join('\n'),
         wish,
+        research: true,
+        timeoutMs: AI_TIMEOUT,
         language: getLanguage(),
         onStep: (step) => setSteps((s) => [...s, step]),
         signal: abort.current.signal,

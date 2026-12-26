@@ -69,6 +69,26 @@ describe('runAgent', () => {
     assert.deepEqual((await runAgent(input(fetch))).map((p) => p.id), [1])
   })
 
+  it('asks once more when too few picks are usable', async () => {
+    const { fetch, bodies } = model([
+      [{ name: 'trending', args: {} }],
+      [{ name: 'submit_picks', args: { picks: [{ kind: 'movie', id: 2 }, { kind: 'movie', id: 1 }] } }],
+      [{ name: 'discover', args: { kind: 'movie', genres: ['Komödie'] } }],
+      [{ name: 'submit_picks', args: { picks: [{ kind: 'movie', id: 4 }, { kind: 'movie', id: 5 }] } }],
+    ])
+    assert.deepEqual((await runAgent(input(fetch, { picks: 6 }))).map((p) => p.id), [1, 4, 5])
+    assert.equal(bodies.length, 4)
+    assert.match(JSON.stringify(bodies[2].messages.at(-1)), /Only 1 picks are usable/)
+  })
+
+  it('researches on the web first and hands the notes on', async () => {
+    const { fetch, bodies } = model(['Kaltfront, 2026, Film', [{ name: 'trending', args: {} }], [{ name: 'submit_picks', args: { picks: [{ kind: 'movie', id: 1 }] } }]])
+    await runAgent(input(fetch, { research: true, picks: 2 }))
+    const first = bodies[0] as unknown as { web_search_options?: object; tools?: unknown }
+    assert.ok(first.web_search_options && !first.tools)
+    assert.match(JSON.stringify(bodies[1].messages), /Research from the web.*Kaltfront/)
+  })
+
   it('forces submit_picks in the last round', async () => {
     const { fetch, bodies } = model([[{ name: 'trending', args: {} }]])
     await assert.rejects(runAgent(input(fetch)), /keine Auswahl/)

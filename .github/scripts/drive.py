@@ -452,7 +452,8 @@ def discover():
     r = report()
     check('discover asked TMDB', len(r.get('tmdbRequests', [])) >= 5, str(len(r.get('tmdbRequests', []))))
     llm = r.get('llmRequests', [])
-    check('model ran two rounds with tools', len(llm) == 2 and llm[0]['tools'] == 6, str(llm))
+    rounds = [x for x in llm if x['tools'] == 6]
+    check('model researched on the web, then ran rounds with tools', llm[:1] and llm[0]['web'] and len(rounds) >= 2, str(llm))
     if not check('discover: open the hero', tap_text('Ansehen')):
         return
     time.sleep(5)
@@ -502,7 +503,7 @@ def swipe_cards():
         return
     if not check('swipe: a card shows', wait_for('Will ich sehen', 30) and rated(0), str(texts()[:20])):
         return to_tabs()
-    asked = wait_report(lambda r: len(r.get('llmRequests', [])) >= 4, 30)
+    asked = wait_report(lambda r: any(x.get('swiping') for x in r.get('llmRequests', [])), 30)
     check('swipe: the model is asked for cards', asked, str(len(report().get('llmRequests', []))))
     time.sleep(3)
     check('swipe: a card has scores', find('Rotten Tomatoes') or find('TMDB'), str(texts()[:20]))
