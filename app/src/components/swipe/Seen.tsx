@@ -47,7 +47,7 @@ export function useMarkSeen() {
   const { answerItem } = useAnswers()
   return (item: FolderItem, answer: Answer, tmdbId?: number) =>
     answerItem(item, answer, tmdbId).then(
-      (undo) => toast(t('Als gesehen markiert'), { description: item.title, action: { label: t('Rückgängig'), onClick: undo } }),
+      (undo) => toast(t('Als gesehen markiert'), { description: item.title, duration: 8000, action: { label: t('Rückgängig'), onClick: undo } }),
       (error: Error) => toast.error(error.message),
     )
 }

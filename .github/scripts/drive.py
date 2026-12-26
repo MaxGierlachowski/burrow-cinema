@@ -536,8 +536,10 @@ def swipe_cards():
         shot('watchlist')
         check('watchlist: the eye asks', tap_text(eye) and wait_for('Nicht gut', 8), str(texts()))
         tap_text('Gut')
-        check('watchlist: a seen title leaves the folder', wait_for('Dieser Ordner ist leer', 8), str(texts()))
-        check('watchlist: taking it back brings it again', tap_text('Rückgängig') and wait_for(eye, 8), str(texts()))
+        # Right away, the toast is gone after a few seconds.
+        check('watchlist: undo brings the title back', wait_for('Rückgängig', 6) and tap_text('Rückgängig') and wait_for(eye, 8), str(texts()))
+        tap_text(eye)
+        check('watchlist: a seen title leaves the folder', wait_for('Gut', 8) and tap_text('Gut') and wait_for('Dieser Ordner ist leer', 8), str(texts()))
     to_tabs()
 
 
