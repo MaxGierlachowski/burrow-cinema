@@ -123,17 +123,18 @@ function tmdb(res, p, q) {
 /**
  * OpenAI compatible model for the Entdecken picks, chosen by model name: mock-loop calls two tools, then picks two
  * real titles and one made up id (which the app must drop); mock-401 rejects the key. Swipen gets its own picks, and
- * the taste in words when it asks without tools.
+ * the taste in words when it asks without tools. Web research (web_search_options) gets a short list of titles.
  */
 function llm(res, p, body) {
   if (p.endsWith('/models')) return json(res, { data: [{ id: 'mock-loop' }] })
   const request = JSON.parse(body || '{}')
-  report.llmRequests.push({ model: request.model, messages: request.messages.length, tools: (request.tools ?? []).length })
+  const swiping = request.messages[0].content.includes('swiping')
+  report.llmRequests.push({ model: request.model, messages: request.messages.length, tools: (request.tools ?? []).length, web: !!request.web_search_options, swiping })
   if (request.model === 'mock-401') return json(res, { error: { message: 'Incorrect API key' } }, 401)
   const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } })
   const answered = request.messages.some((m) => m.role === 'tool')
-  if (!request.tools) return json(res, { choices: [{ message: { role: 'assistant', content: 'Du magst ruhige Dramen aus dem Norden.' } }] })
-  const swiping = request.messages[0].content.includes('swiping')
+  const text = request.web_search_options ? 'Kaltfront, 2026, Film, kühler Thriller' : 'Du magst ruhige Dramen aus dem Norden.'
+  if (!request.tools) return json(res, { choices: [{ message: { role: 'assistant', content: text } }] })
   const tool_calls = answered && swiping
     ? [call('c3', 'submit_picks', { picks: [
         { kind: 'movie', id: 9001, reason: 'Ruhig und karg, wie du es magst' },
