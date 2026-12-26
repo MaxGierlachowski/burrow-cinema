@@ -58,3 +58,11 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check that Jellyfin can load the plugin
+        run: |
+          set -o pipefail
+          site=https://maxgierlachowski.github.io/burrow-cinema/jellyfin
+          curl -sSf --retry 5 --retry-all-errors "$site/manifest.json" | tee manifest.json
+          jq -r '.[0].versions[] | [.sourceUrl, .checksum] | @tsv' manifest.json | while read -r url sum; do
+            curl -sSf "$url" | md5sum | grep -q "$sum" || { echo "::error::$url does not match the manifest"; exit 1; }
+          done
