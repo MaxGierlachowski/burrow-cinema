@@ -26,6 +26,8 @@ export type AgentInput = {
   note?: string
   /** How many titles to pick at most. */
   picks?: number
+  /** First a round with web search, for new and acclaimed titles beyond the discover source. */
+  research?: boolean
   timeoutMs?: number
   language: 'de' | 'en'
   onStep?: (text: string) => void
@@ -104,6 +106,26 @@ function systemPrompt(input: AgentInput) {
     ...(input.note ? [input.note] : []),
     `Genres: ${[...new Set(input.genres.map((g) => g.name))].join(', ')}`,
   ].join(' ')
+}
+
+/** Research with web search: candidate titles as notes for the picks. Empty when the model or address has no web search. */
+async function research(input: AgentInput, signal: AbortSignal) {
+  input.onStep?.(t('Im Web recherchiert'))
+  const system = [
+    'Use web search to find about 25 films and series this user would love: recent releases, acclaimed and lesser known titles.',
+    'Answer with one line per title: title, year, film or series, a few words why. Leave out everything the profile names.',
+  ].join(' ')
+  const messages: Message[] = [
+    { role: 'system', content: system },
+    { role: 'user', content: `${input.profile}\n\nWish: ${input.wish?.trim() || '-'}` },
+  ]
+  try {
+    const reply = await chat(input.config, { messages, web_search_options: { search_context_size: 'medium' } }, signal, input.fetch)
+    return reply.choices?.[0]?.message.content?.trim() ?? ''
+  } catch (error) {
+    if (signal.aborted) throw error
+    return ''
+  }
 }
 
 function chatError(status: number, body: { error?: { message?: string } } | null) {
@@ -203,26 +225,36 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
     },
   }
 
-  const finish = (raw: RawPick[]) => {
+  // Picks of every submit_picks call; too few usable ones get the model one more search.
+  const max = input.picks ?? MAX_PICKS
+  const picks = new Map<string, Pick>()
+  let retried = false
+  const collect = (raw: RawPick[]) => {
     onStep?.(t('Auswahl gegen deine Bibliothek geprüft'))
-    const picks = new Map<string, Pick>()
     for (const p of raw) {
       const title = seen.get(`${p.kind}:${Number(p.id)}`)
       if (!title || hidden(title)) continue
       picks.set(titleKey(title), { ...title, reason: p.reason ? { tone: 'ai', text: p.reason } : undefined })
     }
-    return [...picks.values()].slice(0, input.picks ?? MAX_PICKS)
+    return picks.size >= max / 2 || retried
+  }
+  const result = () => [...picks.values()].slice(0, max)
+  const tooFew = () => {
+    retried = true
+    return `Only ${picks.size} picks are usable: the others did not come from a tool or the user knows them already. Search more and call submit_picks again with new picks.`
   }
 
   const askForPicks = (messages: Message[], force: boolean) =>
     chat(config, { messages, tools: TOOLS, tool_choice: force ? { type: 'function', function: { name: 'submit_picks' } } : 'auto' }, abort.signal, input.fetch)
 
-  const messages: Message[] = [
-    { role: 'system', content: systemPrompt(input) },
-    { role: 'user', content: `${input.profile}\n\nWish: ${input.wish?.trim() || 'Surprise me with something fitting.'}` },
-  ]
   let tokens = 0
   try {
+    const notes = input.research ? await research(input, abort.signal) : ''
+    const messages: Message[] = [
+      { role: 'system', content: systemPrompt(input) },
+      { role: 'user', content: `${input.profile}\n\nWish: ${input.wish?.trim() || 'Surprise me with something fitting.'}` },
+      ...(notes ? [{ role: 'user' as const, content: `Research from the web, look these titles up with search_titles first:\n${notes}` }] : []),
+    ]
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       const reply = await askForPicks(messages, round === MAX_ROUNDS || tokens > TOKEN_BUDGET)
       tokens = reply.usage?.total_tokens ?? tokens
@@ -231,19 +263,24 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
       messages.push({ role: 'assistant', content: message.content ?? null, tool_calls: message.tool_calls })
       const calls = message.tool_calls ?? []
       if (!calls.length) {
-        const picks = parsePicks(message.content)
-        if (picks) return finish(picks)
-        messages.push({ role: 'user', content: 'Call submit_picks now.' })
+        const raw = parsePicks(message.content)
+        if (raw && collect(raw)) return result()
+        messages.push({ role: 'user', content: raw ? tooFew() : 'Call submit_picks now.' })
         continue
       }
       for (const call of calls) {
         const args = JSON.parse(call.function.arguments || '{}')
-        if (call.function.name === 'submit_picks') return finish(args.picks ?? [])
+        if (call.function.name === 'submit_picks') {
+          if (collect(args.picks ?? [])) return result()
+          messages.push({ role: 'tool', tool_call_id: call.id, content: tooFew() })
+          continue
+        }
         const tool = tools[call.function.name]
-        const result = tool ? await tool(args).catch((e: Error) => ({ error: e.message })) : { error: 'unknown tool' }
-        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) })
+        const answer = tool ? await tool(args).catch((e: Error) => ({ error: e.message })) : { error: 'unknown tool' }
+        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(answer) })
       }
     }
+    if (picks.size) return result()
     throw new Error(t('Die KI hat keine Auswahl getroffen'))
   } catch (error) {
     if (abort.signal.aborted && !input.signal?.aborted) throw new Error(t('Die KI hat zu lange gebraucht'))

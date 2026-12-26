@@ -784,6 +784,7 @@ export const en: Record<string, string> = {
   'Filme gesucht': 'Searched films',
   'Serien gesucht': 'Searched series',
   'Auswahl gegen deine Bibliothek geprüft': 'Checked the picks against your library',
+  'Im Web recherchiert': 'Researched on the web',
   'KI: leere Antwort': 'AI: empty answer',
   'Die KI hat keine Auswahl getroffen': 'The AI made no picks',
   'Die KI hat zu lange gebraucht': 'The AI took too long',
