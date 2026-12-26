@@ -144,7 +144,7 @@ export async function checkMcp({ base, call, ok, docker, name, admin, seen, FAKE
   ok(devices.length === 1 && (await tool('next_up')).error && (await send({ jsonrpc: '2.0', id: 1, method: 'ping' })).status === 401, 'removing the device in Jellyfin ends the connection')
 }
 
-/** Three movies and a series, described by nfo files because the test has no internet. */
+/** Three movies and a series, described by nfo files; online sources are off, they would find real titles. */
 async function addLibrary({ call, docker, name, admin }) {
   const movie = (title, year, genre) =>
     `mkdir -p "/media/movies/${title} (${year})" && cd "/media/movies/${title} (${year})" && echo x > "${title} (${year}).mkv" && echo "<movie><title>${title}</title><year>${year}</year><genre>${genre}</genre></movie>" > movie.nfo`
@@ -153,8 +153,10 @@ async function addLibrary({ call, docker, name, admin }) {
     movie('Dune', 2021, 'Science Fiction'), movie('Arrival', 2016, 'Science Fiction'), movie('Paddington', 2014, 'Comedy'),
     'mkdir -p "/media/shows/Show/Season 01"', episode(1), episode(2),
   ].join(' && '))
-  await call('POST', '/Library/VirtualFolders?name=Movies&collectionType=movies&paths=/media/movies&refreshLibrary=false', {}, admin)
-  await call('POST', '/Library/VirtualFolders?name=Shows&collectionType=tvshows&paths=/media/shows&refreshLibrary=true', {}, admin)
+  const TypeOptions = ['Movie', 'Series', 'Season', 'Episode'].map((Type) => ({ Type, MetadataFetchers: [], ImageFetchers: [] }))
+  const options = { LibraryOptions: { TypeOptions } }
+  await call('POST', '/Library/VirtualFolders?name=Movies&collectionType=movies&paths=/media/movies&refreshLibrary=false', options, admin)
+  await call('POST', '/Library/VirtualFolders?name=Shows&collectionType=tvshows&paths=/media/shows&refreshLibrary=true', options, admin)
   for (let i = 0; i < 120; i++) {
     const { data } = await call('GET', '/Items?recursive=true&includeItemTypes=Movie,Episode&genres=', undefined, admin)
     const tasks = (await call('GET', '/ScheduledTasks', undefined, admin)).data
