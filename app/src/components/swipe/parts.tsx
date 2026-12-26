@@ -1,11 +1,10 @@
 import { router, type Href } from 'expo-router'
-import { CloudOff, Eye, PartyPopper, SlidersHorizontal, ThumbsDown, ThumbsUp, Undo2 } from 'lucide-react-native'
+import { CloudOff, PartyPopper, SlidersHorizontal, Undo2 } from 'lucide-react-native'
 import { ActivityIndicator, View } from 'react-native'
 import type { Pick } from '@shared/discover/types'
 import { useScores } from '@shared/hooks/useScores'
 import { useGenres, type useSwipeDeck } from '@shared/hooks/useSwipe'
 import { t } from '@shared/i18n'
-import type { Answer } from '@shared/swipe/learn'
 import { colors } from '@shared/theme'
 import { NoSource } from '@/components/discover/DiscoverFeed'
 import { pickFacts, usePickDetails } from '@/components/discover/parts'
@@ -15,13 +14,6 @@ import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 
 export const TASTE_HREF = '/swipe/taste' as Href
-
-/** The answers to "Wie fandest du …?" for a title the user has seen. */
-export const SEEN_ANSWERS: { answer: Answer; label: string; icon: typeof Eye }[] = [
-  { answer: 'good', label: t('Gut'), icon: ThumbsUp },
-  { answer: 'bad', label: t('Nicht gut'), icon: ThumbsDown },
-  { answer: 'seen', label: t('Weiß nicht mehr'), icon: Eye },
-]
 
 /** Facts of a card without the TMDB rating, which stands with the other scores. */
 export function useCardFacts(pick: Pick) {

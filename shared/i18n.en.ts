@@ -823,6 +823,8 @@ export const en: Record<string, string> = {
   'Dein Geschmack': 'Your taste',
   'Als gesehen markiert': 'Marked as seen',
   'Schon gesehen': 'Already seen',
+  '{0} schon gesehen': '{0} already seen',
+  '„{0}“ nicht bei TMDB gefunden': '“{0}” not found on TMDB',
   'Nicht in der Bibliothek': 'Not in the library',
   'Verbinde Radarr in den Einstellungen, um den Film anzufragen und abzuspielen.': 'Connect Radarr in the settings to request and play the film.',
   'Verbinde Sonarr in den Einstellungen, um die Serie anzufragen und abzuspielen.': 'Connect Sonarr in the settings to request and play the series.',

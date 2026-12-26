@@ -17,6 +17,7 @@ import { usePlayMissing } from '@/components/media/PlayMissing'
 import { RequestButton } from '@/components/media/RequestButton'
 import { TrailerButton } from '@/components/media/TrailerButton'
 import { TitleScores } from '@/components/Scores'
+import { SeenButton } from '@/components/swipe/Seen'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { playHref } from '@/lib/routes'
@@ -27,13 +28,15 @@ type Props = {
   id: string
   /** Entdecken: why the title is suggested, above the status. */
   why?: ReactNode
-  /** Entdecken: Schon gesehen and Nicht interessiert. */
+  /** Entdecken: goes back once the title is marked as seen. */
+  onSeen?: () => void
+  /** Entdecken: Nicht interessiert. */
   extraActions?: ReactNode
   children?: ReactNode
 }
 
 /** Page of a film or series that Radarr or Sonarr knows, whether or not it is in Jellyfin yet. */
-export function ArrTitle({ source, id, why, extraActions, children }: Props) {
+export function ArrTitle({ source, id, why, onSeen, extraActions, children }: Props) {
   const { folders } = useFolders()
   const {
     data: item,
@@ -144,6 +147,7 @@ export function ArrTitle({ source, id, why, extraActions, children }: Props) {
               </Button>
             )}
           </MoreActions>
+          <SeenButton item={folderItem} tmdbId={item.tmdbId} onSeen={onSeen} />
           {extraActions}
           {!match && missing.sheet}
         </>

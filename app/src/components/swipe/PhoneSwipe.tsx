@@ -12,10 +12,10 @@ import { BackHeader, useScreenPadding } from '@/components/draws/DrawParts'
 import { SwipeDeck } from '@/components/draws/SwipeDeck'
 import { Poster } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { discoverHref } from '@/lib/routes'
-import { CardScores, NoCards, SEEN_ANSWERS, TASTE_HREF, useCardFacts } from './parts'
+import { CardScores, NoCards, TASTE_HREF, useCardFacts } from './parts'
+import { SeenSheet } from './Seen'
 
 function CardFace({ pick }: { pick: Pick }) {
   const { facts } = useCardFacts(pick)
@@ -74,24 +74,7 @@ export function PhoneSwipe() {
           {deck.modelError.message}
         </Text>
       )}
-      <Sheet open={asking && !!top} onOpenChange={setAsking} title={t`Wie fandest du „${top?.title ?? ''}“?`}>
-        <View className="gap-2">
-          {SEEN_ANSWERS.map(({ answer, label, icon }) => (
-            <Button
-              key={answer}
-              size="lg"
-              variant="secondary"
-              icon={icon}
-              onPress={() => {
-                setAsking(false)
-                deck.answer(top, answer)
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </View>
-      </Sheet>
+      <SeenSheet title={top?.title} open={asking && !!top} onClose={() => setAsking(false)} onAnswer={(answer) => deck.answer(top, answer)} />
     </View>
   )
 }

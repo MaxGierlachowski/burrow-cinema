@@ -368,7 +368,11 @@ def swipe_cards():
     check('swipe on TV: OK opens the details', find('Warum für dich') or find('Schon gesehen'), str(texts()[:12]))
     check('swipe on TV: the details show Rotten Tomatoes', wait_for('Rotten Tomatoes', 8), str(texts()[:12]))
     shot('title-scores')
-    key('KEYCODE_BACK', pause=2)
+    if check('swipe on TV: the details offer Schon gesehen', focus_to('Schon gesehen', 'RIGHT', 8), str(focused())):
+        key('KEYCODE_DPAD_CENTER', pause=2)
+        check('swipe on TV: Schon gesehen asks', wait_for('Nicht gut', 8) and shows(focused(), 'Gut'), str(focused()))
+        key('KEYCODE_DPAD_CENTER', pause=2)
+        check('swipe on TV: the answer counts and leads back', rated(3), str(texts()[:12]))
     key('KEYCODE_BACK', pause=2)
     check('swipe on TV: back leads to Entdecken', shows(focused(), 'Swipen'), str(focused()))
 
