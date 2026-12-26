@@ -2,10 +2,10 @@
 # Builds the plugin for every supported Jellyfin version and writes the zips with the repository manifest.
 # Usage: pack.sh <output folder> <public address of that folder>
 set -euo pipefail
-cd "$(dirname "$0")"
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
 url=$2
+cd "$(dirname "$0")"
 
 dotnet build src -c Release --nologo -v quiet
 time=$(git log -1 --format=%cI -- src)
