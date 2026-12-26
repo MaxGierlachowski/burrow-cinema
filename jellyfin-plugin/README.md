@@ -90,12 +90,12 @@ Burrow Cinema  ──Jellyfin Anmeldung──▶  Jellyfin mit Plugin  ──API
 
 | Meldung | Ursache |
 |---|---|
-| `Not reachable from the Jellyfin server` | Adresse stimmt nicht oder Jellyfin erreicht sie nicht, siehe Docker Hinweis oben |
-| `The API key is not valid` | Key in Radarr oder Sonarr neu kopieren |
-| `This is the address of another app` | Adressen von Radarr und Sonarr vertauscht |
-| `The TMDB token is not valid` | Key oder Token auf themoviedb.org neu kopieren |
-| `The old server cannot be reached from Jellyfin` | Adresse aus Sicht des Jellyfin Servers eintragen, siehe Docker Hinweis oben |
-| `The old server answers with 404` | Der alte Server ist noch nicht aktualisiert |
+| `Vom Jellyfin Server aus nicht erreichbar` | Adresse stimmt nicht oder Jellyfin erreicht sie nicht, siehe Docker Hinweis oben |
+| `Der API Key ist ungültig` | Key in Radarr oder Sonarr neu kopieren |
+| `Unter dieser Adresse läuft eine andere App` | Adressen von Radarr und Sonarr vertauscht |
+| `Der TMDB Token ist ungültig` | Key oder Token auf themoviedb.org neu kopieren |
+| `Der alte Server ist von Jellyfin aus nicht erreichbar` | Adresse aus Sicht des Jellyfin Servers eintragen, siehe Docker Hinweis oben |
+| `Der alte Server antwortet mit 404` | Der alte Server ist noch nicht aktualisiert |
 | Claude findet die Anmeldung nicht | Jellyfin ist nicht über https aus dem Internet erreichbar, oder der Proxy gibt `X-Forwarded-Proto` nicht weiter |
 | Suche nach Versionen bricht nach etwa einer Minute ab | Der Reverse Proxy vor Jellyfin wartet zu kurz, sein Zeitlimit auf 3 Minuten erhöhen |
 | Plugin nach einem großen Jellyfin Update deaktiviert | Im Plugin Katalog die neue Version installieren und Jellyfin neu starten |
