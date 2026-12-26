@@ -1,11 +1,18 @@
+import { PLUGIN_PATH } from './arrPlugin'
+import { authHeader } from './jellyfin'
+import { emitUnauthorized, getPlatform } from './platform'
 import { profileInfo, type ProfileInfo, type RawProfile } from './playFlow'
 import { normalizeUrl } from './storage'
-import { getSettings, updateSettings } from './userSettings'
+import { getArrPlugin, getSession, getSettings, refreshArrPlugin, updateSettings } from './userSettings'
 import { t } from './i18n'
 import { youtubeUrl } from './trailer'
 
 export type ArrKind = 'radarr' | 'sonarr'
-export type ArrConfig = { url: string; apiKey: string }
+/** Address and API key of a Radarr or Sonarr, as entered in the settings. */
+export type ArrKey = { url: string; apiKey: string }
+export type ArrKeys = Partial<Record<ArrKind, ArrKey>>
+/** Where the calls go: to the Burrow Cinema plugin of Jellyfin, or directly with an own key. */
+export type ArrConfig = { url: string; headers: Record<string, string>; viaPlugin?: boolean }
 export type ArrSettings = Partial<Record<ArrKind, ArrConfig>>
 
 export type ArrItem = {
@@ -57,26 +64,79 @@ type ArrRaw = {
 
 export const ARR_LABEL: Record<ArrKind, string> = { radarr: 'Radarr', sonarr: 'Sonarr' }
 
-export const getArrSettings = (): ArrSettings => getSettings().arr ?? {}
+const direct = ({ url, apiKey }: ArrKey): ArrConfig => ({ url: `${url}/api/v3`, headers: { 'X-Api-Key': apiKey } })
 
-/** Stores the connection in the user's Jellyfin profile so every device has it. */
-export function setArrConfig(kind: ArrKind, config: ArrConfig | null) {
-  const arr = { ...getArrSettings() }
-  if (config) arr[kind] = { url: normalizeUrl(config.url), apiKey: config.apiKey.trim() }
-  else delete arr[kind]
-  return updateSettings({ arr })
+function viaPlugin(path = ''): ArrConfig {
+  const { server, token } = getSession()!
+  return { url: server + PLUGIN_PATH + path, headers: { Authorization: authHeader(token) }, viaPlugin: true }
+}
+
+function connection(kind: ArrKind): ArrConfig | undefined {
+  if (getArrPlugin()?.[kind]) return viaPlugin(`/${kind}/api`)
+  const own = getSettings().arr?.[kind]
+  return own && direct(own)
+}
+
+export const getArrSettings = (): ArrSettings => ({ radarr: connection('radarr'), sonarr: connection('sonarr') })
+
+/** With the plugin only a Jellyfin admin sets up Radarr and Sonarr, without it everyone for themselves. */
+export const canSetUpArr = () => getArrPlugin()?.isAdmin ?? true
+
+export const canDeleteArrFiles = (kind: ArrKind) => !connection(kind)?.viaPlugin || !!getArrPlugin()?.canDelete
+
+/** What the setup form starts with. A key stored in the plugin never comes back, so it stays empty. */
+export function getArrForm(kind: ArrKind) {
+  const own = getSettings().arr?.[kind]
+  const stored = getArrPlugin()?.[kind]
+  return { url: stored?.url ?? own?.url ?? '', apiKey: own?.apiKey ?? '', keyStored: !!stored }
+}
+
+/** Tests the connection and stores it: in the plugin for everyone, else in the user's Jellyfin profile. Returns the version. */
+export async function connectArr(kind: ArrKind, input: ArrKey) {
+  const key = { url: normalizeUrl(input.url), apiKey: input.apiKey.trim() }
+  if (getArrPlugin()) {
+    const { version } = await arrFetch<{ version: string }>(viaPlugin(), `/${kind}`, { method: 'PUT', body: JSON.stringify(key) })
+    await refreshArrPlugin()
+    return version
+  }
+  const { version } = await arrFetch<{ version: string }>(direct(key), '/system/status')
+  await updateSettings({ arr: { ...getSettings().arr, [kind]: key } }).catch(() =>
+    getPlatform().notify.warning(t('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar')),
+  )
+  return version
+}
+
+export async function disconnectArr(kind: ArrKind) {
+  if (getArrPlugin()) {
+    await arrFetch(viaPlugin(), `/${kind}`, { method: 'DELETE' })
+    await refreshArrPlugin()
+  }
+  if (!getSettings().arr?.[kind]) return
+  await updateSettings({ arr: { ...getSettings().arr, [kind]: undefined } }).catch(() =>
+    getPlatform().notify.warning(t('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar')),
+  )
+}
+
+/** The plugin's own messages (ArrClient.cs, ArrController.cs); everything else comes from Radarr or Sonarr. */
+const PLUGIN_ERRORS: Record<string, string> = {
+  'The API key is not valid': t('API Key ungültig'),
+  'Not reachable from the Jellyfin server': t('vom Jellyfin Server aus nicht erreichbar'),
+  'The address does not answer like Radarr or Sonarr': t('Unter dieser Adresse antwortet etwas anderes'),
+  'This is the address of another app': t('Unter dieser Adresse antwortet etwas anderes'),
+  'Your Jellyfin account may not delete media': t('Dein Jellyfin Konto darf keine Medien löschen'),
 }
 
 export async function arrFetch<T>(config: ArrConfig, path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${config.url}/api/v3${path}`, {
-    ...init,
-    headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' },
-  })
-  if (res.status === 401) throw new Error(t('API Key ungültig'))
+  const res = await fetch(config.url + path, { ...init, headers: { ...config.headers, 'Content-Type': 'application/json' } })
+  if (res.status === 401) {
+    if (config.viaPlugin) emitUnauthorized()
+    throw new Error(config.viaPlugin ? t('Sitzung abgelaufen, bitte neu anmelden') : t('API Key ungültig'))
+  }
   if (!res.ok) {
     // Validation errors come back as [{ errorMessage }], e.g. when a title was already added.
     const body = await res.json().catch(() => null)
-    throw new Error(body?.[0]?.errorMessage ?? body?.message ?? t`Fehler ${res.status}`)
+    const message = body?.[0]?.errorMessage ?? body?.message
+    throw new Error(PLUGIN_ERRORS[message] ?? message ?? t`Fehler ${res.status}`)
   }
   // Some updates answer 202 without a body.
   const text = await res.text()
@@ -85,7 +145,7 @@ export async function arrFetch<T>(config: ArrConfig, path: string, init: Request
 
 export function requireConfig(kind: ArrKind) {
   const config = getArrSettings()[kind]
-  if (!config) throw new Error(t`${ARR_LABEL[kind]} ist auf diesem Gerät nicht eingerichtet`)
+  if (!config) throw new Error(t`${ARR_LABEL[kind]} ist nicht eingerichtet`)
   return config
 }
 
@@ -114,10 +174,6 @@ function toItem(kind: ArrKind, raw: ArrRaw): ArrItem {
     trailer: youtubeUrl(raw.youTubeTrailerId),
     inArr: Boolean(raw.id),
   }
-}
-
-export function testArr(config: ArrConfig) {
-  return arrFetch<{ version: string }>(config, '/system/status')
 }
 
 export async function searchArr(kind: ArrKind, term: string) {

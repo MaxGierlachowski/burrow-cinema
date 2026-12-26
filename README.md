@@ -72,15 +72,19 @@ Im Ordner `app/` liegt eine native App (Expo), die genauso aussieht und funktion
 Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlachowski/burrow-cinema/releases). Der Workflow `android.yml` baut es bei jeder Änderung an `app/` oder `shared/` und veröffentlicht es bei jedem Tag wie `001` als Release. Details in [app/README.md](app/README.md) und [docs/expo-plan.md](docs/expo-plan.md).
 
 ## Wichtig: HTTPS für Jellyfin, Radarr und Sonarr
-Die App spricht Jellyfin, Radarr und Sonarr direkt aus dem Browser an. Weil die App per HTTPS läuft, blockiert der Browser Aufrufe an `http://` Adressen. Alle drei müssen deshalb im Browser per **HTTPS** erreichbar sein, zum Beispiel über denselben Reverse Proxy. Ihre CORS Einstellungen erlauben das bereits standardmäßig.
+Die App spricht Jellyfin, Radarr und Sonarr direkt aus dem Browser an. Weil die App per HTTPS läuft, blockiert der Browser Aufrufe an `http://` Adressen. Alle drei (mit dem Plugin unten nur Jellyfin) müssen deshalb im Browser per **HTTPS** erreichbar sein, zum Beispiel über denselben Reverse Proxy. Ihre CORS Einstellungen erlauben das bereits standardmäßig.
 
-Radarr und Sonarr werden in der App unter **Einstellungen** verbunden. Den API Key findet man dort jeweils unter **Settings, General, Security**. Adresse und Key werden im Jellyfin Profil gespeichert und sind danach auf jedem Gerät verfügbar, auf dem man sich mit demselben Jellyfin Account anmeldet.
+### Radarr und Sonarr für alle Benutzer einrichten (empfohlen)
+Mit dem [Burrow Cinema Plugin für Jellyfin](jellyfin-plugin/README.md) trägt der Admin beide einmal ein, danach können alle Benutzer dieses Jellyfin Servers Titel anfragen. Die API Keys bleiben auf dem Server, und Radarr und Sonarr müssen nur für Jellyfin erreichbar sein, nicht für die Geräte.
+
+Ohne das Plugin verbindet jeder Benutzer Radarr und Sonarr selbst in der App unter **Einstellungen**. Den API Key findet man dort jeweils unter **Settings, General, Security**. Adresse und Key werden dann im Jellyfin Profil gespeichert und sind auf jedem Gerät verfügbar, auf dem man sich mit demselben Jellyfin Account anmeldet.
 
 ## Wo welche Daten liegen
 | Daten | Ort |
 |---|---|
 | Ordner | Im Jellyfin Profil des Benutzers, plus Zwischenspeicher im Browser |
-| Radarr, Sonarr, Auslosung Server, letzte Qualitätsprofile | Im Jellyfin Profil des Benutzers, plus Zwischenspeicher im Browser |
+| Radarr und Sonarr mit Plugin | Auf dem Jellyfin Server, nur für Admins |
+| Auslosung Server, letzte Qualitätsprofile, ohne Plugin auch Radarr und Sonarr | Im Jellyfin Profil des Benutzers, plus Zwischenspeicher im Browser |
 | Jellyfin Login | Nur im Browser des jeweiligen Geräts |
 | Auslosungen und Swipes | SQLite Datei im Container unter `/data` |
 | Antworten beim Swipen auf Entdecken und der daraus gelernte Geschmack | Je Benutzer in derselben SQLite Datei, ohne Server nur auf dem Gerät |

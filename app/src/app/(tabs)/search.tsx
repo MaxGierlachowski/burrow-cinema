@@ -3,7 +3,7 @@ import { CheckCircle2, Mic, Search as SearchIcon, X } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { ARR_LABEL, getArrSettings, searchArr, type ArrItem, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canSetUpArr, getArrSettings, searchArr, type ArrItem, type ArrKind } from '@shared/arr'
 import { fromArr, fromJellyfin } from '@shared/folders'
 import { useSession } from '@shared/hooks/useAuth'
 import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
@@ -112,16 +112,18 @@ function ArrSheet({
   onChange: () => void
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t`${ARR_LABEL[kind]} verbinden`} description={ARR_HINT(kind)}>
-      <ArrForm
-        key={kind}
-        kind={kind}
-        InputComponent={SheetInput}
-        onChange={() => {
-          onOpenChange(false)
-          onChange()
-        }}
-      />
+    <Sheet open={open} onOpenChange={onOpenChange} title={canSetUpArr() ? t`${ARR_LABEL[kind]} verbinden` : ARR_LABEL[kind]} description={ARR_HINT(kind)}>
+      {canSetUpArr() && (
+        <ArrForm
+          key={kind}
+          kind={kind}
+          InputComponent={SheetInput}
+          onChange={() => {
+            onOpenChange(false)
+            onChange()
+          }}
+        />
+      )}
     </Sheet>
   )
 }
@@ -284,7 +286,7 @@ export default function Search() {
                 </>
               }
             />
-            {isTV && (
+            {canSetUpArr() && (
               // Inline text links cannot take the remote focus, so the TV gets buttons for them.
               <View className="mt-4 flex-row justify-center gap-3">
                 {(['radarr', 'sonarr'] as const).map((kind) => (

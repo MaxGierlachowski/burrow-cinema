@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ARR_LABEL, deleteArrFiles, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canDeleteArrFiles, deleteArrFiles, type ArrKind } from '@shared/arr'
 import { useArrFiles } from '@shared/hooks/useArrFiles'
 import { useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { cn } from '@/lib/utils'
@@ -22,6 +22,7 @@ type Props = {
 /**
  * Lists the files Radarr/Sonarr keep for a movie, a series or one episode, and deletes the chosen ones, e.g. a
  * downloaded file before the title is requested again On Demand. A whole season can be chosen at once.
+ * Hidden for users who may not delete media in Jellyfin.
  */
 export function FilesButton({ kind, id, title, episode }: Props) {
   const label = ARR_LABEL[kind]
@@ -51,6 +52,7 @@ export function FilesButton({ kind, id, title, episode }: Props) {
     onError: (err) => toast.error(`${label}: ${err.message}`),
   })
 
+  if (!canDeleteArrFiles(kind)) return null
   return (
     <Drawer open={open} onOpenChange={openChange}>
       <DrawerTrigger asChild>

@@ -14,6 +14,11 @@ jobs:
   mcp:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Radarr and Sonarr with the user's own keys and through the Jellyfin plugin.
+        plugin: ['', '1']
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +40,7 @@ jobs:
           node .github/scripts/mcp-flow.mjs
         env:
           NODE_NO_WARNINGS: 1
+          MOCK_ARR_PLUGIN: ${{ matrix.plugin }}
 
       - name: Run the swipe answers
         run: node .github/scripts/taste-flow.mjs

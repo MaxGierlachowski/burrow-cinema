@@ -9,7 +9,7 @@ import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/DrawServerSetup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
-import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
+import { ARR_LABEL, canSetUpArr, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 import { supportAvailable } from '@shared/support'
@@ -25,9 +25,11 @@ function ArrCard({ kind }: { kind: ArrKind }) {
         </CardTitle>
         <CardDescription>{ARR_HINT(kind)}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <ArrForm kind={kind} onChange={setConnected} />
-      </CardContent>
+      {canSetUpArr() && (
+        <CardContent>
+          <ArrForm kind={kind} onChange={setConnected} />
+        </CardContent>
+      )}
     </Card>
   )
 }
@@ -134,7 +136,7 @@ export default function Settings() {
         <McpCard />
         {supportAvailable() && <SupportCard />}
         <p className="px-1 text-xs text-muted-foreground">
-          API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und
+          Einstellungen und Ordner werden in deinem Jellyfin Profil gespeichert und
           sind auf allen Geräten verfügbar.
         </p>
       </div>
