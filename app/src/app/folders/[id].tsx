@@ -21,6 +21,7 @@ import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
 import { SeenSheet, useMarkSeen } from '@/components/swipe/Seen'
 import { Button } from '@/components/ui/button'
+import { isTV } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
 type Filter = 'all' | 'movie' | 'series' | 'missing'
@@ -154,7 +155,8 @@ export default function FolderDetail() {
             badge={item.source !== 'jellyfin' && <ArrStatusBadge kind={item.source} id={item.id} />}
             action={
               <View className="flex-row gap-1.5">
-                {isWatchlist(folder) && <CardButton icon={Eye} label={t`${item.title} schon gesehen`} onPress={() => setSeen(item)} />}
+                {/* The remote cannot reach buttons on a poster; on TV the title page has Schon gesehen. */}
+                {!isTV && isWatchlist(folder) && <CardButton icon={Eye} label={t`${item.title} schon gesehen`} onPress={() => setSeen(item)} />}
                 <CardButton icon={X} label={t`${item.title} entfernen`} onPress={() => removeItem(item)} />
               </View>
             }
