@@ -24,11 +24,13 @@ for target in net10.0:12.0.0.0 net9.0:10.11.0.0; do
     '. + [{version: $version, targetAbi: $abi, sourceUrl: $url, checksum: $sum, timestamp: $time, changelog: ""}]' <<<"$versions")
 done
 
-jq -n --argjson versions "$versions" '[{
+cp logo.png "$out"
+jq -n --argjson versions "$versions" --arg image "$url/logo.png" '[{
   guid: "b9f0c0c5-3a5e-4a53-9d0b-5e6c1a7f2d84",
   name: "Burrow Cinema",
   owner: "MaxGierlachowski",
   category: "General",
+  imageUrl: $image,
   overview: "Radarr, Sonarr, TMDB, draws and shared folders for Burrow Cinema",
   description: "An administrator enters Radarr, Sonarr and TMDB once. Every user of this Jellyfin server can then discover and request titles in Burrow Cinema; the keys stay on the server. The plugin also keeps draws, shared folders and swipe answers, and connects Claude.",
   versions: $versions
