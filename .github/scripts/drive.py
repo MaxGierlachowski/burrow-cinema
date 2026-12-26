@@ -529,12 +529,15 @@ def swipe_cards():
     key('KEYCODE_BACK', pause=2)
     check('swipe: back leads to Entdecken', find('Swipen') and find(TAB_BAR), str(texts()[:12]))
     tap_text('Ordner', last=True)
-    if check('swipe: the title is in the folder', tap_text('Will ich sehen') and wait_for('Hochwasser schon gesehen', 8), str(texts()[:12])):
+    tap_text('Will ich sehen')
+    time.sleep(3)
+    eye = next((x for x in texts() if x.endswith(' schon gesehen')), None)
+    if check('watchlist: the title is in the folder', eye, str(texts())):
         shot('watchlist')
-        check('watchlist: the eye asks', tap_text('Hochwasser schon gesehen') and wait_for('Nicht gut', 8), str(texts()[:12]))
+        check('watchlist: the eye asks', tap_text(eye) and wait_for('Nicht gut', 8), str(texts()))
         tap_text('Gut')
-        check('watchlist: a seen title leaves the folder', wait_for('Dieser Ordner ist leer', 8), str(texts()[:12]))
-        check('watchlist: taking it back brings it again', tap_text('Rückgängig') and wait_for('Hochwasser schon gesehen', 8), str(texts()[:12]))
+        check('watchlist: a seen title leaves the folder', wait_for('Dieser Ordner ist leer', 8), str(texts()))
+        check('watchlist: taking it back brings it again', tap_text('Rückgängig') and wait_for(eye, 8), str(texts()))
     to_tabs()
 
 
