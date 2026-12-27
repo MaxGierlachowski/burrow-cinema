@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '@shared/hooks/useAuth'
 import { seriesPosterUrl } from '@shared/jellyfin'
 import { colors } from '@shared/theme'
+import { TAB_BAR, useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { useCastPlayback } from '@/lib/castPlayback'
@@ -14,15 +15,13 @@ import { playHref } from '@/lib/routes'
 import { episodeCode } from './UpNextCard'
 import { t } from '@shared/i18n'
 
-/** Height of the Material bottom navigation (NativeTabs) above the system inset. */
-const TAB_BAR = 80
-
 /** Minimized cast controls across the app; tapping opens the full cast screen again. */
 export function CastMiniBar() {
   const cast = useCastPlayback()
   const { session } = useAuth()
   const segments = useSegments()
   const insets = useSafeAreaInsets()
+  const updateBanner = useUpdateBannerSpace()
   if (!cast?.current || !session || segments[0] === 'player') return null
 
   const { item } = cast.current
@@ -30,7 +29,7 @@ export function CastMiniBar() {
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
   const subtitle = item.Type === 'Episode' ? [episodeCode(item), item.Name].filter(Boolean).join(' · ') : t('Auf Chromecast')
   const progress = cast.duration > 0 ? Math.min(1, cast.position / cast.duration) : 0
-  const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + 8
+  const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + updateBanner + 8
 
   return (
     <View className="absolute inset-x-3" style={{ bottom }}>

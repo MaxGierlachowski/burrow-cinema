@@ -73,7 +73,7 @@ jobs:
       - run: npx expo prebuild --platform ios
 
       - name: Compile check, or sign and upload to TestFlight
-        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.3.0
         with:
           mode: ${{ env.UPLOAD == 'true' && 'upload' || github.event_name == 'workflow_dispatch' && 'sign' || 'check' }}
           platform: ${{ matrix.platform }}
@@ -96,7 +96,7 @@ jobs:
       actions: write
     steps:
       # Only waits here: deploy.yml writes the file that is published.
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.3.0
         with:
           bundle-id: io.mxgi.burrowcinema
           platforms: ${{ (github.ref_type == 'tag' || inputs.platform == 'both') && 'ios,tvos' || inputs.platform }}

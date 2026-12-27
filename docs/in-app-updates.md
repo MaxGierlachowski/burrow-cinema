@@ -5,7 +5,7 @@ keep their own updater (`app/src/lib/appUpdate.ts`); a copy never gets both.
 
 | Installed from | Newer version comes from | Prompt | "Aktualisieren" |
 | --- | --- | --- | --- |
-| Google Play, phone and tablet | Play In-App Updates (`com.google.android.play:app-update`) | Google's own dialog (flexible) | Play loads it in the background, then the app offers "Neu starten" |
+| Google Play, phone and tablet | Play In-App Updates (`com.google.android.play:app-update`) | Google's own dialog (flexible) | Play loads it in the background, the banner shows it and then offers "Installieren" |
 | Google Play, Android TV | `updates.json`, `play` against the versionCode | own dialog | opens the Play Store page |
 | TestFlight | `updates.json`, `testflight.ios` or `.tvos` against the build number | own dialog | opens TestFlight; where no link works (Apple TV), a text says to open it there |
 | App Store | `https://itunes.apple.com/lookup` (Apple TV: `entity=tvSoftware`), country of the device, then the default | own dialog | opens the App Store page |
@@ -21,6 +21,10 @@ Google supports in-app updates on phones, tablets and ChromeOS only
 - `app/src/lib/storeUpdate.ts`: the dialogs and the moment. Looks at the start and on every return to the app, asks on
   the start screen only (never over the player, a form or the sign in) and after the question about usage data. A version
   asks at most once a day, a newer one at once. Offline or on an error nothing shows.
+
+- `app/src/components/UpdateBanner.tsx`: the banner above the tab bar, from the accepted update to its installation, for
+  Google Play and the GitHub APKs. TestFlight and the App Store load updates themselves and report no progress, so Apple
+  devices have none. On TV it only shows the download, then the installer opens by itself.
 
 ## updates.json
 

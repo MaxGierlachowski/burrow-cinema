@@ -1082,6 +1082,11 @@ def app_update():
     if not check('update found on GitHub', install is not None, must=False):
         return
     tap(install)
+    # The banner shows the download and then offers the installation.
+    ready = wait_for('Installieren', 90)
+    if not check('update banner offers the installation', ready, must=False):
+        return
+    tap_text('Installieren')
     focus = ''
     for _ in range(60):
         time.sleep(2)
