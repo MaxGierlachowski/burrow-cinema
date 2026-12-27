@@ -117,20 +117,34 @@ def home():
     check('DPAD_RIGHT returns to the content', not in_sidebar(focused()) and focused(), str(focused()))
 
 
-def christmas():
-    """December: a sleigh crosses the screen. The emulator runs with animations off (reduced motion), where the
-    app leaves the sleigh out; this checks that, a real TV shows the flight."""
-    if time.localtime().tm_mon != 12:
+def seasonal_show():
+    """Sleigh or fireworks. The emulator runs with animations off (reduced motion), where the app leaves them out,
+    so they are on for this step only."""
+    month, day = time.localtime()[1:3]
+    if month != 12 and (month, day) > (1, 6):
         return
-    step('christmas sleigh')
-    flying = False
-    for _ in range(30):  # the log line, because the UI dump waits for animations to end
-        log = subprocess.run(['adb', 'logcat', '-d', '-s', 'ReactNativeJS'], capture_output=True, text=True, timeout=30).stdout
-        if 'sleigh takes off' in log:
-            flying = True
+    step('seasonal show')
+    restart(animations=1)
+    started = False
+    for _ in range(45):  # the log line, because the UI dump waits for animations to end
+        if 'seasonal show starts' in sh('logcat', '-d', '-s', 'ReactNativeJS'):
+            started = True
             break
-        time.sleep(2)
-    check('no sleigh while animations are off', not flying, must=False)
+        time.sleep(1)
+    for i in range(6 if started else 0):
+        shot(f'seasonal-{i}')
+    check('seasonal show starts', started)
+    check('app alive after the show', alive())
+    restart(animations=0)
+
+
+def restart(animations):
+    for scale in ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']:
+        sh('settings', 'put', 'global', scale, str(animations))
+    sh('am', 'force-stop', PKG)
+    sh('logcat', '-c')
+    sh('monkey', '-p', PKG, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
+    time.sleep(20)
 
 
 def series_detail():
@@ -436,7 +450,6 @@ def tour():
 if __name__ == '__main__':
     if login():
         home()
-        christmas()
         if resume_arrival():
             back_home()
         series_detail()
@@ -445,6 +458,7 @@ if __name__ == '__main__':
         mpv_player()
         tour()
         performance()
+        seasonal_show()
         crash_report('android.intent.category.LEANBACK_LAUNCHER')
         app_update()
     check('app alive at the end', alive())

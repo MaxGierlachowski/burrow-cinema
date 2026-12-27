@@ -16,7 +16,7 @@ import { Toaster } from 'sonner-native'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
 import { AnalyticsConsentSheet } from '@/components/AnalyticsConsent'
 import { BootSplash } from '@/components/BootSplash'
-import { ChristmasSleigh } from '@/components/ChristmasSleigh'
+import { SeasonalShow } from '@/components/SeasonalShow'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
@@ -131,7 +131,7 @@ export default function RootLayout() {
           />
         </AuthProvider>
       </PersistQueryClientProvider>
-      <ChristmasSleigh />
+      <SeasonalShow />
       <BootSplash ready={ready} />
       <StatusBar style="light" />
     </GestureHandlerRootView>
