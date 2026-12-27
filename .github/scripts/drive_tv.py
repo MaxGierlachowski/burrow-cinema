@@ -126,14 +126,15 @@ def seasonal_show():
     step('seasonal show')
     restart(animations=1)
     started = False
-    for _ in range(45):  # the log line, because the UI dump waits for animations to end
+    for _ in range(90):  # the log line, because the UI dump waits for animations to end
         if 'seasonal show starts' in sh('logcat', '-d', '-s', 'ReactNativeJS'):
             started = True
             break
+        to_front()
         time.sleep(1)
     for i in range(6 if started else 0):
         shot(f'seasonal-{i}')
-    check('seasonal show starts', started)
+    check('seasonal show starts', started, '' if started else sh('logcat', '-d', '-s', 'ReactNativeJS')[-500:])
     check('app alive after the show', alive())
     restart(animations=0)
 
@@ -143,8 +144,17 @@ def restart(animations):
         sh('settings', 'put', 'global', scale, str(animations))
     sh('am', 'force-stop', PKG)
     sh('logcat', '-c')
-    sh('monkey', '-p', PKG, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
-    time.sleep(20)
+    to_front()
+
+
+def to_front():
+    """After a force stop the TV launcher can put a dialog of its own in front, which pauses the app."""
+    for _ in range(5):
+        if in_front():
+            return
+        key('KEYCODE_BACK', pause=1)
+        sh('monkey', '-p', PKG, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
+        time.sleep(8)
 
 
 def series_detail():
