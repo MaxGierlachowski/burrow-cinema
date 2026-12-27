@@ -529,7 +529,32 @@ def swipe_cards():
     key('KEYCODE_BACK', pause=2)
     check('swipe: back leads to Entdecken', find('Swipen') and find(TAB_BAR), str(texts()[:12]))
     tap_text('Ordner', last=True)
-    check('swipe: the title is in the folder', wait_for('Will ich sehen', 8), str(texts()[:12]))
+    tap_text('Will ich sehen')
+    time.sleep(3)
+    eye = next((x for x in texts() if x.endswith(' schon gesehen')), None)
+    if check('watchlist: the title is in the folder', eye, str(texts())):
+        shot('watchlist')
+        check('watchlist: the eye asks', tap_text(eye) and wait_for('Nicht gut', 8), str(texts()))
+        tap_text('Gut')
+        time.sleep(1)
+        shot('watchlist-seen')  # the toast with Rückgängig, which UI dumps do not contain
+        check('watchlist: a seen title leaves the folder', wait_for('Dieser Ordner ist leer', 8), str(texts()))
+    to_tabs()
+
+
+def draw():
+    """Diana's draw in the Jellyfin plugin (mock-plugin.cjs): open it from the tab and swipe through both titles."""
+    tap_text('Auslosung', last=True)
+    if not check('draw: Kinoabend is listed', wait_for('Kinoabend', 15), str(texts()[:12])):
+        return
+    step('draw')
+    tap_text('Kinoabend')
+    if check('draw: a card shows', wait_for('Will ich sehen', 15), str(texts()[:12])):
+        shot('draw')
+        tap_text('Will ich sehen')
+        time.sleep(2)
+        tap_text('Will ich sehen')
+        check('draw: all titles are rated', wait_for('Alles bewertet', 10), str(texts()[:12]))
     to_tabs()
 
 
@@ -1113,6 +1138,7 @@ if __name__ == '__main__':
     login_and_tabs()
     discover()
     swipe_cards()
+    draw()
     folder_sheets()
     home_rows()
     genre_filter()

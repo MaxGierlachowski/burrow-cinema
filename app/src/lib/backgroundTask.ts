@@ -3,7 +3,7 @@ import '@/lib/platform'
 import * as BackgroundTask from 'expo-background-task'
 import * as TaskManager from 'expo-task-manager'
 import { useEffect } from 'react'
-import { getDrawServer, listDraws } from '@shared/draws'
+import { dataServer, listDraws } from '@shared/draws'
 import type { Session } from '@shared/jellyfin'
 import { load } from '@shared/storage'
 import { syncSettings } from '@shared/userSettings'
@@ -21,7 +21,7 @@ TaskManager.defineTask(TASK, async () => {
     const session = load<Session | null>('bc.session', null)
     if (!session) return BackgroundTask.BackgroundTaskResult.Success
     await syncSettings(session)
-    if (!getDrawServer()) return BackgroundTask.BackgroundTaskResult.Success
+    if (!dataServer()) return BackgroundTask.BackgroundTaskResult.Success
     const draws = await listDraws(session)
     for (const draw of takeNewInvitations(session.userId, draws)) await notifyInvitation(draw)
     await scheduleDrawReminders(draws)

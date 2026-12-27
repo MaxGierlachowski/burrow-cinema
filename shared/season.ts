@@ -1,5 +1,9 @@
-/** December: the rabbit wears a Santa hat and a sleigh crosses the screen now and then. */
-export const isChristmasSeason = (date = new Date()) => date.getMonth() === 11
+/** December until the 26th: the rabbit wears a Santa hat and a sleigh crosses the screen now and then. */
+export const isChristmasSeason = (date = new Date()) => date.getMonth() === 11 && date.getDate() <= 26
+
+/** December 27th to January 6th: fireworks instead of the sleigh. */
+export const isNewYearSeason = (date = new Date()) =>
+  date.getMonth() === 11 ? date.getDate() >= 27 : date.getMonth() === 0 && date.getDate() <= 6
 
 /** The hat drawn over the burrow mark (24 × 24 view box), shared by app and web. */
 export const SANTA_HAT = {

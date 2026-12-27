@@ -17,7 +17,7 @@ ORDNER
 
 AUSLOSUNG
 • Gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben
-• Benötigt einen selbst betriebenen Burrow Cinema Server (Open Source)
+• Benötigt das kostenlose Burrow Cinema Plugin auf deinem Jellyfin Server (Open Source)
 
 OPTIONAL: RADARR UND SONARR
 • Wer Radarr oder Sonarr betreibt, kann fehlende Titel aus der eigenen Bibliothek heraus anfragen

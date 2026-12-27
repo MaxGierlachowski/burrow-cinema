@@ -8,7 +8,6 @@ import { Toaster } from '@/components/ui/sonner'
 import { getLanguage, setLanguage } from '@shared/i18n'
 import { configurePlatform } from '@shared/platform'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
-import { rememberBundledServer } from '@shared/draws'
 import { syncSettings } from '@shared/userSettings'
 import DrawDetail from '@/pages/DrawDetail'
 import Draws from '@/pages/Draws'
@@ -50,14 +49,10 @@ const queryClient = new QueryClient({
 
 function Protected() {
   const { session } = useAuth()
-  // Radarr, Sonarr and server settings live in the Jellyfin profile; load them before any page reads them.
+  // The settings and what the plugin offers come from Jellyfin; load them before any page reads them.
   const settings = useQuery({
     queryKey: ['user-settings', session?.userId],
-    queryFn: async () => {
-      const result = await syncSettings(session!)
-      rememberBundledServer()
-      return result
-    },
+    queryFn: () => syncSettings(session!),
     enabled: !!session,
     staleTime: Infinity,
   })

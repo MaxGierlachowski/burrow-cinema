@@ -9,6 +9,7 @@ import { PosterCard } from '@/components/PosterCard'
 import { useSession } from '@shared/hooks/useAuth'
 import { useDiscover, useHidden } from '@shared/hooks/useDiscover'
 import { discoverSource } from '@shared/discover/source'
+import { PLUGIN_HINT } from '@shared/plugin'
 import type { Pick } from '@shared/discover/types'
 
 const ICON = { ai: Bot, rule: Sparkles, trend: Flame }
@@ -87,8 +88,7 @@ export function DiscoverSection() {
   if (!discover.source) {
     return (
       <p className="mt-8 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-        Für Entdecken braucht es einen eigenen TMDB Key, Seerr oder den Burrow Cinema Server mit TMDB Key. Eintragen lässt sich das in
-        den Einstellungen der App.
+        Neue Filme und Serien kommen von TMDB. {PLUGIN_HINT}
       </p>
     )
   }

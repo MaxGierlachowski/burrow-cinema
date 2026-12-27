@@ -22,7 +22,7 @@ Opt-in product analytics (events, what may never be sent, store privacy answers)
 ## Names
 Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, URL scheme, APK files), shown names have a space ("Burrow Cinema"). On purpose different, do not "fix" them:
 - Bundle ID and Android package `io.mxgi.burrowcinema` (Android allows no hyphen).
-- Stored data, renaming loses it: Docker volume `burrowcinema-data`, `burrowcinema.db`, Jellyfin display preferences (`burrowcinema`, `burrowcinema-settings`, client `BurrowCinema`), OAuth scope `burrowcinema`, keys on devices (`bc.*`, `burrowcinema.`, `burrowcinema-exit`, `burrowcinema-draws`).
+- Stored data, renaming loses it: Docker volume `burrowcinema-data`, `burrowcinema.db` (old server and in Jellyfin's data folder, from the plugin), Jellyfin display preferences (`burrowcinema`, `burrowcinema-settings`, client `BurrowCinema`), OAuth scope `burrowcinema`, keys on devices (`bc.*`, `burrowcinema.`, `burrowcinema-exit`, `burrowcinema-draws`).
 - Xcode and Swift names allow neither: `BurrowCinema.app`, `BurrowCinemaUITests`, `BurrowCinemaAppGroup`.
 - Releases also carry the APKs as `BurrowCinema-*.apk`, for the updater in apps up to release 045.
 - Those apps also load the demo media from `maxgierlachowski.github.io/BurrowCinema/`. Never create a repo named `BurrowCinema` for it: that ends GitHub's redirects, which their updater needs.
@@ -34,8 +34,8 @@ Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, U
 | `app/` | Expo app: Android phone + Android TV (one APK), iPhone (`EXPO_TV=0`), Apple TV (default Apple build) |
 | `app/modules/` | local native modules: `apple-player` (Apple's player + AetherEngine, Apple TV and iPhone), `apple-tv-tabs`, `tv-artwork`, `top-shelf`, `mpv-player` (Android) |
 | `app/plugins/` | config plugins: `withAppleTv.js` (Top Shelf, App Group, tvOS floor, `EXPO_TV=1` for the bundle), `withPlayerEngine.js` (embeds AetherEngine's FFmpeg) |
-| `jellyfin-plugin/` | Jellyfin plugin (C#): holds the Radarr/Sonarr keys and forwards the calls the app makes. A new Radarr/Sonarr call in `shared/` or `server/src/mcp.ts` also needs a rule in `ArrRules.cs` |
-| `src/`, `server/` | web client; Node server (draws, MCP) |
+| `jellyfin-plugin/` | Jellyfin plugin (C#): the backend of the app: Radarr/Sonarr/TMDB keys and proxy, draws, shared folders, swipe answers, MCP for Claude. A new Radarr/Sonarr call in `shared/` also needs a rule in `ArrRules.cs`; a new version needs a higher `<Release>` in the csproj |
+| `src/`, `server/` | web client; Node server (support chat, crash logs; draws, folders, TMDB and MCP only for apps from before the plugin and for its import) |
 | `.github/scripts/` | mock Jellyfin, test media, Android smoke (`smoke.sh`, `drive*.py`), Apple TV smoke (`smoke_tvos.sh`, UI tests in `.github/tvos-uitests`), iPhone device UI tests (`.github/ios-uitests`) |
 
 ## Verify before done

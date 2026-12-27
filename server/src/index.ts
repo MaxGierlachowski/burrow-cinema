@@ -4,7 +4,9 @@ import { existsSync } from 'node:fs'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
+import { mountDiagnostics } from './diagnostics.ts'
 import { createDraw, deleteDraw, drawStats, endDraw, getDraw, listDraws, swipe, type NewDraw, type User } from './draws.ts'
+import { mountExport } from './export.ts'
 import { addItem, deleteFolder, listFolders, removeItem, renameFolder, shareFolder } from './folders.ts'
 import { mountMcp } from './mcp.ts'
 import { mountOAuth } from './oauth.ts'
@@ -41,17 +43,14 @@ const app = new Hono<{ Variables: { user: User } }>()
 app.use('/api/*', cors({ origin: ALLOWED_ORIGINS, allowMethods: ['GET', 'POST', 'PUT', 'DELETE'] }))
 app.get('/api/health', (c) => c.json({ ok: true }))
 mountSupport(app)
+mountDiagnostics(app)
 app.use('/api/*', async (c, next) => {
   c.set('user', await identify(c.req.header('Authorization')))
   await next()
 })
 
-// The app's Android log, sent by hand from its settings after a crash without a report. It only goes to the server log.
-app.post('/api/diagnostics', async (c) => {
-  const { device, log } = await c.req.json<{ device?: string; log?: string }>()
-  console.log(`[diagnostics] ${c.get('user').name} · ${device}\n${String(log ?? '').slice(-300_000)}\n[diagnostics end]`)
-  return c.body(null, 204)
-})
+// Moves the data to the Jellyfin plugin (export.ts)
+mountExport(app, JELLYFIN_URL)
 
 // Auslosung (logic in draws.ts, shared with the MCP tools)
 app.get('/api/draws', (c) => c.json(listDraws(c.get('user'))))

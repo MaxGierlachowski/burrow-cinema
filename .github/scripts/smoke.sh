@@ -15,11 +15,13 @@ fail() {
 }
 
 # The phone reaches Radarr and Sonarr through the Jellyfin plugin, the TV with its own keys like on servers without it.
-[ "$MODE" = phone ] && export MOCK_ARR_PLUGIN=1
+[ "$MODE" = phone ] && export MOCK_PLUGIN=1
 
 bash "$SCRIPTS/make-media.sh" || fail "test media could not be generated"
 node "$SCRIPTS/mock-jellyfin.cjs" > "smoke-$MODE-mock.txt" 2>&1 &
 for _ in $(seq 20); do curl -sf http://127.0.0.1:8096/System/Info/Public > /dev/null && break; sleep 0.5; done
+# The emulator can report that it has started before it can install apps.
+for _ in $(seq 60); do adb shell service check package | grep -q ": found" && break; sleep 2; done
 adb install -r "$APK" || fail "adb install failed"
 # The checks look for the German texts; the emulator itself is English.
 adb shell cmd locale set-app-locales io.mxgi.burrowcinema --locales de-DE

@@ -1,0 +1,323 @@
+[
+  {
+    "name": "search_library",
+    "title": "Bibliothek durchsuchen",
+    "description": "Searches the Jellyfin library by title. Returns ids for the other tools, plus the user's stars, watched state and progress.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {"type": "string", "minLength": 1, "description": "Title or part of it"},
+        "type": {"default": "all", "type": "string", "enum": ["movie", "series", "episode", "all"]},
+        "limit": {"default": 20, "type": "integer", "minimum": 1, "maximum": 50}
+      },
+      "required": ["query"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "browse_library",
+    "title": "Bibliothek stöbern",
+    "description": "Lists movies or series of the library, optionally by genre and watched state, sorted. Use list_genres for valid genre names.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {"type": "string", "enum": ["movie", "series"]},
+        "genre": {"type": "string"},
+        "filter": {"default": "all", "type": "string", "enum": ["all", "unwatched", "watched", "favorites"]},
+        "sort": {"default": "added", "type": "string", "enum": ["added", "name", "year", "rating", "random"]},
+        "limit": {"default": 30, "type": "integer", "minimum": 1, "maximum": 100}
+      },
+      "required": ["type"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "list_genres",
+    "title": "Genres",
+    "description": "Genre names present in the library for movies or series.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {"type": "string", "enum": ["movie", "series"]}
+      },
+      "required": ["type"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "get_title",
+    "title": "Titel Details",
+    "description": "Details of a movie, series, season or episode. Series include their seasons (with season ids for rate_title), seasons their episodes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"}
+      },
+      "required": ["id"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "continue_watching",
+    "title": "Weiterschauen",
+    "description": "Titles the user started and has not finished.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"default": 15, "type": "integer", "minimum": 1, "maximum": 50}
+      }
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "next_up",
+    "title": "Nächste Folgen",
+    "description": "The next unwatched episode of each series the user is watching.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"default": 15, "type": "integer", "minimum": 1, "maximum": 50}
+      }
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "recently_added",
+    "title": "Neu hinzugefügt",
+    "description": "Newest titles in the library.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {"default": "all", "type": "string", "enum": ["movie", "series", "all"]},
+        "limit": {"default": 20, "type": "integer", "minimum": 1, "maximum": 50}
+      }
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "my_ratings",
+    "title": "Meine Bewertungen",
+    "description": "All movies and seasons the user rated (1 to 5 stars), best first, with genres. A good basis for recommendations.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {"default": "all", "type": "string", "enum": ["movie", "season", "all"]}
+      }
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "rate_title",
+    "title": "Bewerten",
+    "description": "Rates a movie or a season with 1 to 5 stars (0 removes the rating). Series are rated season by season; get_title lists the season ids.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "stars": {"type": "integer", "minimum": 0, "maximum": 5}
+      },
+      "required": ["id", "stars"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "set_watched",
+    "title": "Als gesehen markieren",
+    "description": "Marks a movie, episode, season or whole series as watched or unwatched.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "watched": {"type": "boolean"}
+      },
+      "required": ["id", "watched"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "list_folders",
+    "title": "Ordner",
+    "description": "The user's Burrow Cinema folders (own collections like a watchlist, some shared with other users) with their titles.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "add_to_folder",
+    "title": "Zu Ordner hinzufügen",
+    "description": "Adds a movie or series to a folder (created by name if missing). From the library with an id from search_library, or not downloaded yet with source radarr/sonarr and the id from search_requestable: that only notes the title like a wish list, it is not requested.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {"type": "string", "minLength": 1, "description": "Folder name"},
+        "id": {"type": "string"},
+        "source": {"default": "library", "type": "string", "enum": ["library", "radarr", "sonarr"]}
+      },
+      "required": ["folder", "id"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "share_folder",
+    "title": "Ordner teilen",
+    "description": "Shares a folder with other users by name (list_users), so they see it and can add and remove titles too. Replaces who it is shared with; an empty list keeps it only for the user.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {"type": "string", "minLength": 1, "description": "Folder name"},
+        "with": {"type": "array", "items": {"type": "string"}, "description": "User names"}
+      },
+      "required": ["folder", "with"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "downloads",
+    "title": "Downloads",
+    "description": "What Radarr and Sonarr are downloading right now: title, state, progress and time left.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": true}
+  },
+  {
+    "name": "search_requestable",
+    "title": "Anfragbare Titel suchen",
+    "description": "Searches Radarr (movies) or Sonarr (series) for titles that are not in the library yet. Returns ids for request_title.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "enum": ["movie", "series"]}
+      },
+      "required": ["query", "type"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": true}
+  },
+  {
+    "name": "request_title",
+    "title": "Titel anfragen",
+    "description": "Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in Burrow Cinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile, or downloaded in the wrong quality) switches to the given quality_profile and is searched again. With season only that season of a series is monitored and searched (the series is added with just that season when needed). Titles are streamed on demand by default; download: true sets the \"download\" tag so they get downloaded instead.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "TMDB id (movie) or TVDB id (series) from search_requestable"},
+        "type": {"type": "string", "enum": ["movie", "series"]},
+        "quality_profile": {"description": "Profile name, e.g. \"HD-1080p\"", "type": "string"},
+        "season": {"description": "Series only: request just this season", "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991},
+        "download": {"description": "Download the files instead of streaming on demand (sets the \"download\" tag)", "type": "boolean"}
+      },
+      "required": ["id", "type"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true}
+  },
+  {
+    "name": "list_users",
+    "title": "Jellyfin Benutzer",
+    "description": "Other Jellyfin users that can be invited to a draw.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "list_draws",
+    "title": "Auslosungen",
+    "description": "The user's draws (Auslosungen: everyone swipes through titles, the matches win) with status, times and how far each participant got.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "create_draw",
+    "title": "Auslosung anlegen",
+    "description": "Creates a draw from the library (optionally one genre and only unwatched titles) or from a folder, invites users by name (list_users) and sets when it runs. Without starts_at it starts now; without ends_at it runs duration_hours (default 24).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "type": {"default": "movie", "type": "string", "enum": ["movie", "series", "both"]},
+        "source": {"default": "library", "type": "string", "enum": ["library", "folder"]},
+        "folder": {"description": "Folder name when source is folder", "type": "string"},
+        "genre": {"description": "Library only; see list_genres", "type": "string"},
+        "unwatched_only": {"default": false, "description": "Library only", "type": "boolean"},
+        "invite": {"default": [], "description": "Jellyfin user names", "type": "array", "items": {"type": "string"}},
+        "starts_at": {"description": "ISO date and time", "type": "string"},
+        "ends_at": {"description": "ISO date and time", "type": "string"},
+        "duration_hours": {"type": "number", "minimum": 0.25, "maximum": 720}
+      },
+      "required": ["title"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "start_draw",
+    "title": "Auslosung starten",
+    "description": "Starts a scheduled draw now (creator only).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"}
+      },
+      "required": ["id"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "end_draw",
+    "title": "Auslosung beenden",
+    "description": "Ends a draw early (creator only); afterwards draw_results shows the votes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"}
+      },
+      "required": ["id"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "delete_draw",
+    "title": "Auslosung löschen",
+    "description": "Deletes a draw with all votes (creator only). Cannot be undone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"}
+      },
+      "required": ["id"]
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "draw_results",
+    "title": "Auslosung auswerten",
+    "description": "Analysis of one draw. Ended: every title ranked by likes, matches (liked by everyone who voted on it) and the winner. Running: only progress, votes stay hidden like in the app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"}
+      },
+      "required": ["id"]
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "draw_stats",
+    "title": "Auslosung Statistik",
+    "description": "Over all finished draws of the user: which titles were liked most, how often they came up and their like rate.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"default": 20, "type": "integer", "minimum": 1, "maximum": 100}
+      }
+    },
+    "annotations": {"readOnlyHint": true, "openWorldHint": false}
+  }
+]

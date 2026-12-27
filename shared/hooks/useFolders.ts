@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { getDrawServer } from '../draws'
+import { dataServer } from '../draws'
 import {
   addSharedItem,
   deleteSharedFolder,
@@ -32,7 +32,7 @@ const toggle = (item: FolderItem) => (f: Folder) => ({
 })
 
 /**
- * Personal folders (Jellyfin display preferences) and shared ones (Burrow Cinema server) as one list. Every change
+ * Personal folders (Jellyfin display preferences) and shared ones (Burrow Cinema plugin) as one list. Every change
  * shows right away and goes to whichever of the two holds the folder.
  */
 export function useFolders() {
@@ -42,7 +42,7 @@ export function useFolders() {
   const shared = useQuery({
     queryKey: SHARED_KEY,
     queryFn: () => listSharedFolders(session),
-    enabled: !!getDrawServer(),
+    enabled: !!dataServer(),
     staleTime: 30_000,
   })
 
@@ -119,7 +119,7 @@ export function useFolders() {
       if (!folder) return present ? create(names[0], [item]) : undefined
       if (folder.items.some((i) => i.key === item.key) !== present) toggleItem(folder.id, item)
     },
-    /** Shares a folder or changes who it is shared with. A personal folder moves to the server for that. */
+    /** Shares a folder or changes who it is shared with. A personal folder moves to the plugin for that. */
     share: async (folder: Folder, members: FolderMember[]) => {
       const saved = await shareFolder(session, folder, members)
       queryClient.setQueryData<Folder[]>(SHARED_KEY, (list = []) => [...list.filter((f) => f.id !== folder.id), saved])

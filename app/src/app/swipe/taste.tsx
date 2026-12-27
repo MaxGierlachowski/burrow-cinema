@@ -1,7 +1,7 @@
 import { Bot, Pencil, Trash2 } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { FlatList, View } from 'react-native'
-import { getDrawServer } from '@shared/draws'
+import { dataServer } from '@shared/draws'
 import { discoverSettings } from '@shared/discover/source'
 import { useGenres, useSwipeFilter } from '@shared/hooks/useSwipe'
 import { useAnswers, useTaste } from '@shared/hooks/useTaste'
@@ -113,7 +113,7 @@ export default function TasteScreen() {
 
   const header = (
     <View className="gap-6 pb-3">
-      <BackHeader title={t('Dein Geschmack')} subtitle={getDrawServer() ? t`Aus ${ratedSwipes(swipes).length} Bewertungen gelernt` : t('Nur auf diesem Gerät gespeichert')} />
+      <BackHeader title={t('Dein Geschmack')} subtitle={dataServer() ? t`Aus ${ratedSwipes(swipes).length} Bewertungen gelernt` : t('Nur auf diesem Gerät gespeichert')} />
       <Segmented value={filter} onChange={setFilter} options={KIND_FILTERS} />
       {discoverSettings().ai ? <TasteText text={text} chips={chips} onSave={setText} /> : chips}
       <Text className="text-lg font-semibold">{swipes.length ? t('Zuletzt bewertet') : t('Noch nichts bewertet')}</Text>

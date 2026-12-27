@@ -39,7 +39,8 @@ zurückgesetzt werden.
 - **Werbung**: keine.
 - **Datensicherheit**: An den Entwickler gehen nur Nachrichten aus dem Support Chat: Nachrichten → „Andere In App
   Nachrichten“ und „Geräte- oder andere IDs“ (zufällige Kennung), erhoben, nicht geteilt, optional, Zweck App Funktionen,
-  verschlüsselt übertragen, Löschung auf Anfrage. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, optional Burrow Cinema Server, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
+  verschlüsselt übertragen, Löschung auf Anfrage. Dazu selbst abgeschickte Absturzprotokolle → „Absturzprotokolle“, erhoben, nicht
+  geteilt, optional, Zweck App Funktionen. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, mit Burrow Cinema Plugin, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
   übertragen, wenn der Server HTTPS nutzt.
   Die Bibliothek für In-App Updates überträgt laut Google Gerätedaten und App Version an Google Play, siehe
   [Data safety](https://developer.android.com/guide/playcore/in-app-updates#data-safety).

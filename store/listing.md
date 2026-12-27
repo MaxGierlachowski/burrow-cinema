@@ -52,7 +52,7 @@ ORDNER
 
 AUSLOSUNG
 • Gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben
-• Benötigt einen selbst betriebenen Burrow Cinema Server (Open Source)
+• Benötigt das kostenlose Burrow Cinema Plugin auf deinem Jellyfin Server (Open Source)
 
 ANDROID TV
 • Eigene Oberfläche für die Fernbedienung
@@ -111,7 +111,7 @@ FOLDERS
 
 GROUP VOTE
 • Swipe through movies and shows together with other Jellyfin users and see what everyone wants to watch
-• Needs a self-hosted Burrow Cinema server (open source)
+• Needs the free Burrow Cinema plugin on your Jellyfin server (open source)
 
 ANDROID TV
 • A dedicated interface for the remote
@@ -151,10 +151,12 @@ The first version on Google Play.
   - Device or other IDs → random analytics id: collected only after the user agrees, not shared, optional, Analytics.
   - Messages → Other in-app messages and Device or other IDs (its own random id): only when the user writes in the
     optional support chat, not shared, optional, App functionality (customer support).
+  - App info and performance → Crash logs: only when the user taps “Protokoll senden” after a crash, not shared, optional,
+    App functionality.
   - Encrypted in transit: yes. Users can request deletion: yes (withdrawing consent in Settings deletes the random id;
     the chat and anything else by e-mail). No account creation.
 
-  Transfers to servers the user enters (Jellyfin, optional Burrow Cinema server, Radarr, Sonarr) are not counted:
+  Transfers to servers the user enters (Jellyfin, with the Burrow Cinema plugin, Radarr, Sonarr) are not counted:
   Google's guidance excludes data sent to servers the user chooses and controls; Google Cast SDK only when casting. If
   that part is answered conservatively: Personal info → User IDs (Jellyfin user name), App activity → Other actions
   (playback progress), collected, not shared, required, app functionality, not encrypted in transit when a http address

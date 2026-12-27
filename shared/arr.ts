@@ -1,14 +1,13 @@
-import { PLUGIN_PATH } from './arrPlugin'
 import { authHeader } from './jellyfin'
-import { emitUnauthorized, getPlatform } from './platform'
+import { emitUnauthorized } from './platform'
 import { profileInfo, type ProfileInfo, type RawProfile } from './playFlow'
-import { normalizeUrl } from './storage'
-import { getArrPlugin, getSession, getSettings, refreshArrPlugin, updateSettings } from './userSettings'
+import { PLUGIN_PATH } from './plugin'
+import { getPlugin, getSession, getSettings } from './userSettings'
 import { t } from './i18n'
 import { youtubeUrl } from './trailer'
 
 export type ArrKind = 'radarr' | 'sonarr'
-/** Address and API key of a Radarr or Sonarr, as entered in the settings. */
+/** Address and API key of a Radarr or Sonarr, from before the plugin. */
 export type ArrKey = { url: string; apiKey: string }
 export type ArrKeys = Partial<Record<ArrKind, ArrKey>>
 /** Where the calls go: to the Burrow Cinema plugin of Jellyfin, or directly with an own key. */
@@ -64,65 +63,24 @@ type ArrRaw = {
 
 export const ARR_LABEL: Record<ArrKind, string> = { radarr: 'Radarr', sonarr: 'Sonarr' }
 
-const direct = ({ url, apiKey }: ArrKey): ArrConfig => ({ url: `${url}/api/v3`, headers: { 'X-Api-Key': apiKey } })
-
-function viaPlugin(path = ''): ArrConfig {
-  const { server, token } = getSession()!
-  return { url: server + PLUGIN_PATH + path, headers: { Authorization: authHeader(token) }, viaPlugin: true }
-}
-
 function connection(kind: ArrKind): ArrConfig | undefined {
-  if (getArrPlugin()?.[kind]) return viaPlugin(`/${kind}/api`)
+  if (getPlugin()?.[kind]) {
+    const { server, token } = getSession()!
+    return { url: `${server}${PLUGIN_PATH}/Arr/${kind}/api`, headers: { Authorization: authHeader(token) }, viaPlugin: true }
+  }
   const own = getSettings().arr?.[kind]
-  return own && direct(own)
+  return own && { url: `${own.url}/api/v3`, headers: { 'X-Api-Key': own.apiKey } }
 }
 
 export const getArrSettings = (): ArrSettings => ({ radarr: connection('radarr'), sonarr: connection('sonarr') })
 
-/** With the plugin only a Jellyfin admin sets up Radarr and Sonarr, without it everyone for themselves. */
-export const canSetUpArr = () => getArrPlugin()?.isAdmin ?? true
-
-export const canDeleteArrFiles = (kind: ArrKind) => !connection(kind)?.viaPlugin || !!getArrPlugin()?.canDelete
-
-/** What the setup form starts with. A key stored in the plugin never comes back, so it stays empty. */
-export function getArrForm(kind: ArrKind) {
-  const own = getSettings().arr?.[kind]
-  const stored = getArrPlugin()?.[kind]
-  return { url: stored?.url ?? own?.url ?? '', apiKey: own?.apiKey ?? '', keyStored: !!stored }
-}
-
-/** Tests the connection and stores it: in the plugin for everyone, else in the user's Jellyfin profile. Returns the version. */
-export async function connectArr(kind: ArrKind, input: ArrKey) {
-  const key = { url: normalizeUrl(input.url), apiKey: input.apiKey.trim() }
-  if (getArrPlugin()) {
-    const { version } = await arrFetch<{ version: string }>(viaPlugin(), `/${kind}`, { method: 'PUT', body: JSON.stringify(key) })
-    await refreshArrPlugin()
-    return version
-  }
-  const { version } = await arrFetch<{ version: string }>(direct(key), '/system/status')
-  await updateSettings({ arr: { ...getSettings().arr, [kind]: key } }).catch(() =>
-    getPlatform().notify.warning(t('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar')),
-  )
-  return version
-}
-
-export async function disconnectArr(kind: ArrKind) {
-  if (getArrPlugin()) {
-    await arrFetch(viaPlugin(), `/${kind}`, { method: 'DELETE' })
-    await refreshArrPlugin()
-  }
-  if (!getSettings().arr?.[kind]) return
-  await updateSettings({ arr: { ...getSettings().arr, [kind]: undefined } }).catch(() =>
-    getPlatform().notify.warning(t('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar')),
-  )
-}
+export const canDeleteArrFiles = (kind: ArrKind) => !connection(kind)?.viaPlugin || !!getPlugin()?.canDelete
 
 /** The plugin's own messages (ArrClient.cs, ArrController.cs); everything else comes from Radarr or Sonarr. */
 const PLUGIN_ERRORS: Record<string, string> = {
   'The API key is not valid': t('API Key ungültig'),
   'Not reachable from the Jellyfin server': t('vom Jellyfin Server aus nicht erreichbar'),
   'The address does not answer like Radarr or Sonarr': t('Unter dieser Adresse antwortet etwas anderes'),
-  'This is the address of another app': t('Unter dieser Adresse antwortet etwas anderes'),
   'Your Jellyfin account may not delete media': t('Dein Jellyfin Konto darf keine Medien löschen'),
 }
 

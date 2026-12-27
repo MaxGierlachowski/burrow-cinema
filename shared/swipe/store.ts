@@ -1,4 +1,4 @@
-import { api, getDrawServer } from '../draws'
+import { api, dataServer } from '../draws'
 import type { Session } from '../jellyfin'
 import { load, save } from '../storage'
 import { NOTHING_LEARNED, withoutSwipe, withSwipe, type LearnedTaste, type Swipe } from './learn.ts'
@@ -37,5 +37,5 @@ function deviceStore(s: Session): TasteStore {
   }
 }
 
-/** The answers of a user live on the Burrow Cinema server, for all devices; without one on this device. */
-export const tasteStore = (s: Session) => (getDrawServer() ? serverStore(s) : deviceStore(s))
+/** The answers of a user live in the Burrow Cinema plugin, for all devices; without it on this device. */
+export const tasteStore = (s: Session) => (dataServer() ? serverStore(s) : deviceStore(s))

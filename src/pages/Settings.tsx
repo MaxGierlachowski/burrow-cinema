@@ -4,66 +4,24 @@ import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { PasswordDialog } from '@/components/PasswordDialog'
 import { PlayDefaultsCard } from '@/components/PlayDefaultsCard'
-import { ARR_HINT, ArrForm, ConnectedIcon } from '@/components/ArrConnect'
-import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/DrawServerSetup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
-import { ARR_LABEL, canSetUpArr, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
-import { getDrawServer } from '@shared/draws'
+import { mcpAddress } from '@shared/draws'
 import { supportAvailable } from '@shared/support'
 
-function ArrCard({ kind }: { kind: ArrKind }) {
-  const [connected, setConnected] = useState(() => Boolean(getArrSettings()[kind]))
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {ARR_LABEL[kind]}
-          {connected && <ConnectedIcon />}
-        </CardTitle>
-        <CardDescription>{ARR_HINT(kind)}</CardDescription>
-      </CardHeader>
-      {canSetUpArr() && (
-        <CardContent>
-          <ArrForm kind={kind} onChange={setConnected} />
-        </CardContent>
-      )}
-    </Card>
-  )
-}
-
-function DrawServerCard() {
-  const [connected, setConnected] = useState(() => Boolean(getDrawServer()))
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Auslosung
-          {connected && <ConnectedIcon />}
-        </CardTitle>
-        <CardDescription>{DRAW_SERVER_HINT}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <DrawServerForm onChange={setConnected} />
-      </CardContent>
-    </Card>
-  )
-}
-
-/** The MCP address of the Burrow Cinema server, for Claude and other MCP clients. */
+/** The MCP address of the Burrow Cinema plugin, for Claude and other MCP clients. */
 function McpCard() {
-  const server = getDrawServer()
+  const url = mcpAddress()
   const [copied, setCopied] = useState(false)
-  if (!server) return null
-  const url = `${server}/mcp`
+  if (!url) return null
   return (
     <Card>
       <CardHeader>
         <CardTitle>Claude verbinden</CardTitle>
         <CardDescription>
-          In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.
+          In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden. Dafür muss Jellyfin aus dem Internet erreichbar sein.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2">
@@ -129,10 +87,7 @@ export default function Settings() {
             <Button variant="secondary" size="lg" onClick={signOut}><LogOut /> {demo ? 'Demo beenden' : 'Abmelden'}</Button>
           </CardContent>
         </Card>
-        <ArrCard kind="radarr" />
-        <ArrCard kind="sonarr" />
         <PlayDefaultsCard />
-        <DrawServerCard />
         <McpCard />
         {supportAvailable() && <SupportCard />}
         <p className="px-1 text-xs text-muted-foreground">

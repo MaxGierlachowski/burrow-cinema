@@ -4,6 +4,7 @@
  */
 import type { LibraryEntry } from '../discover/taste.ts'
 import { titleKey, type Kind, type Pick, type Title } from '../discover/types.ts'
+import type { FolderItem } from '../folders'
 
 /**
  * like: wants to see it. nope: does not. good, bad, seen: has seen it (seen: no opinion any more).
@@ -29,6 +30,7 @@ export type LearnedTaste = { swipes: Swipe[]; text: string; textSwipes: number }
 export const NOTHING_LEARNED: LearnedTaste = { swipes: [], text: '', textSwipes: 0 }
 
 const LIKED: Answer[] = ['like', 'good']
+const SEEN: Answer[] = ['good', 'bad', 'seen']
 const FIRST_TEXT = 10
 const NEXT_TEXT = 25
 /** Below this many cards the next ones are fetched. */
@@ -38,11 +40,22 @@ const STARS: Partial<Record<Answer, number>> = { good: 5, like: 4, nope: 2, bad:
 
 export const isLiked = (swipe: { answer: Answer }) => LIKED.includes(swipe.answer)
 
+export const isSeen = (swipe: { answer: Answer }) => SEEN.includes(swipe.answer)
+
+/** The answer to a title from a folder. Sonarr and Jellyfin have other ids, so without a TMDB id title and year decide. */
+export function findSwipe(swipes: Swipe[], item: FolderItem, tmdbId = item.source === 'radarr' ? Number(item.id) : undefined) {
+  const kind = itemKind(item)
+  if (tmdbId) return swipes.find((s) => s.key === titleKey({ kind, id: tmdbId }))
+  return swipes.find((s) => s.key.startsWith(`${kind}:`) && s.title === item.title && s.year === item.year)
+}
+
 /** The answers that say something about the taste. */
 export const ratedSwipes = (swipes: Swipe[]) => swipes.filter((s) => s.answer !== 'later')
 
 /** No card for now: a real answer counts for good, "later" for 30 days. */
 export const isAnswered = (swipe: Swipe, now = Date.now()) => swipe.answer !== 'later' || now - swipe.at < LATER_MS
+
+export const itemKind = (item: FolderItem): Kind => (item.type === 'series' ? 'tv' : 'movie')
 
 export const toSwipe = (title: Title, answer: Answer): Swipe => ({
   key: titleKey(title),

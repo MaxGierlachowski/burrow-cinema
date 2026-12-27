@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CloudOff, ExternalLink, Loader2, Play, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { AddToFolder } from '@/components/AddToFolder'
 import { DetailLayout, DetailSkeleton } from '@/components/DetailLayout'
@@ -52,11 +52,7 @@ export default function ExternalDetail() {
     const saved = folders.flatMap((f) => f.items).find((i) => i.key === `${source}:${id}`)
     return (
       <div className="p-4">
-        <EmptyState icon={CloudOff} title={saved?.title ?? 'Titel nicht verfügbar'} text={error?.message}>
-          <Button asChild variant="secondary">
-            <Link to="/settings">Einstellungen öffnen</Link>
-          </Button>
-        </EmptyState>
+        <EmptyState icon={CloudOff} title={saved?.title ?? 'Titel nicht verfügbar'} text={error?.message} />
       </div>
     )
   }

@@ -15,10 +15,9 @@ namespace Jellyfin.Plugin.BurrowCinema;
 /// Radarr and Sonarr for everyone who is signed in to Jellyfin. An administrator stores the API keys once; the app
 /// only ever talks to Jellyfin and never sees them.
 /// </summary>
-[ApiController]
 [Authorize]
 [Route("BurrowCinema/Arr")]
-public class ArrController(IHttpClientFactory factory, IUserManager users) : ControllerBase
+public class ArrController(IHttpClientFactory factory, IUserManager users) : BurrowController
 {
     private static PluginConfiguration Config => Plugin.Instance!.Configuration;
 
@@ -26,13 +25,13 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Con
     [HttpGet]
     public ActionResult Status()
     {
-        var admin = User.IsInRole("Administrator");
-        JsonNode? Describe(ArrServer server) => server.ApiKey.Length == 0 ? null : new JsonObject { ["url"] = admin ? server.Url : null };
+        JsonNode? Describe(ArrServer server) => server.ApiKey.Length == 0 ? null : new JsonObject { ["url"] = IsAdmin ? server.Url : null };
         return Json(new JsonObject
         {
             ["radarr"] = Describe(Config.Radarr),
             ["sonarr"] = Describe(Config.Sonarr),
-            ["isAdmin"] = admin,
+            ["tmdb"] = Config.TmdbToken.Length > 0,
+            ["isAdmin"] = IsAdmin,
             ["canDelete"] = CanDelete(),
         });
     }
@@ -146,7 +145,7 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Con
         // Jellyfin's own API keys belong to no user and act as administrator.
         if (!Guid.TryParse(User.FindFirstValue("Jellyfin-UserId"), out var id) || id == Guid.Empty)
         {
-            return User.IsInRole("Administrator");
+            return IsAdmin;
         }
 
         return users.GetUserById(id)?.HasPermission(PermissionKind.EnableContentDeletion) == true;
@@ -179,13 +178,4 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Con
             return null;
         }
     }
-
-    private static string Field(JsonNode? body, string name) =>
-        body is JsonObject value && value[name] is JsonValue text && text.TryGetValue<string>(out var found) ? found.Trim() : string.Empty;
-
-    private static ContentResult Message(int status, string message) => Json(new JsonObject { ["message"] = message }, status);
-
-    // As text, so Jellyfin's own JSON options do not rename the fields.
-    private static ContentResult Json(JsonNode? body, int status = StatusCodes.Status200OK) =>
-        new() { StatusCode = status, ContentType = "application/json", Content = body?.ToJsonString() ?? string.Empty };
 }

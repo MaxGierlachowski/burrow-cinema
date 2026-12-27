@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
-import { isChristmasSeason } from '@shared/season'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { Text } from '@/components/ui/text'
 import { t } from '@shared/i18n'
 
 const FLIGHT_MS = 9000
 const FLAKES = 18
 const FLAKE_LIFE = 0.35 // share of the flight a snowflake stays visible
-const FIRST_MS = Number(process.env.EXPO_PUBLIC_SLEIGH_DELAY ?? 90) * 1000
-const nextGap = () => (10 + Math.random() * 5) * 60_000
 
 /** Sleigh path: from the right edge to beyond the left one, high up, on a gentle wave. */
 function sleighAt(t: number, width: number, height: number) {
@@ -44,11 +41,10 @@ function Flake({ index, t, width, height }: { index: number; t: SharedValue<numb
 const SLEIGH_LABEL = t('Weihnachtsschlitten')
 
 /** One crossing: reindeer, sled and Santa fly right to left and leave snowflakes behind. */
-function Flight({ onDone }: { onDone: () => void }) {
+export function ChristmasSleigh({ onDone }: { onDone: () => void }) {
   const { width, height } = useWindowDimensions()
   const t = useSharedValue(0)
   useEffect(() => {
-    console.log('Burrow Cinema: sleigh takes off') // the TV smoke test waits for this line to take a picture
     t.value = withTiming(1, { duration: FLIGHT_MS, easing: Easing.linear })
     const timer = setTimeout(onDone, FLIGHT_MS * 1.2)
     return () => clearTimeout(timer)
@@ -71,30 +67,6 @@ function Flight({ onDone }: { onDone: () => void }) {
       </Animated.View>
     </View>
   )
-}
-
-/**
- * Easter egg for December: every 10 to 15 minutes a sleigh crosses the screen, above everything, also during
- * playback. Transform and opacity only, mounted just for the nine seconds of a flight.
- */
-export function ChristmasSleigh() {
-  const [flying, setFlying] = useState(false)
-  // With reduced motion the system skips animations, the sleigh would only leave frozen snowflakes.
-  const reducedMotion = useReducedMotion()
-  useEffect(() => {
-    if (!isChristmasSeason() || reducedMotion) return
-    let timer: ReturnType<typeof setTimeout>
-    const schedule = (delay: number) => {
-      timer = setTimeout(() => {
-        setFlying(true)
-        schedule(nextGap())
-      }, delay)
-    }
-    schedule(FIRST_MS)
-    return () => clearTimeout(timer)
-  }, [reducedMotion])
-  const landed = useCallback(() => setFlying(false), [])
-  return flying ? <Flight onDone={landed} /> : null
 }
 
 const styles = StyleSheet.create({

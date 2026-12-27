@@ -1,14 +1,16 @@
-import { CalendarClock, CheckCircle2, Download, FileX, PenLine, Search, SearchX, Settings, XCircle, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Download, FileX, PenLine, Search, SearchX, XCircle, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/PosterCard'
+import { PluginGuide } from '@/components/PluginGuide'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ARR_LABEL } from '@shared/arr'
 import { formatWhen, type DownloadRow, type HistoryEvent } from '@shared/arrDownloads'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { configuredKinds, useHistoryRows, useQueueRows, useSearchRows, useWantedRows } from '@shared/hooks/useDownloads'
 import { cn } from '@/lib/utils'
 
@@ -170,12 +172,8 @@ export default function Downloads() {
     return (
       <Page className="max-w-3xl">
         <PageHeader title="Downloads" />
-        <EmptyState icon={Download} title="Radarr oder Sonarr verbinden" text="Dann siehst du hier, was gesucht und geladen wird.">
-          <Button asChild variant="secondary">
-            <Link to="/settings">
-              <Settings /> Einstellungen öffnen
-            </Link>
-          </Button>
+        <EmptyState icon={Download} title="Hier siehst du, was gesucht und geladen wird" text={`Dafür braucht es Radarr oder Sonarr. ${PLUGIN_HINT}`}>
+          <PluginGuide />
         </EmptyState>
       </Page>
     )

@@ -6,6 +6,8 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { checkData } from './test/data.mjs'
+import { checkMcp } from './test/mcp.mjs'
 
 const version = process.argv[2] ?? '12.4'
 const name = `burrow-plugin-test-${version}`
@@ -26,17 +28,38 @@ const movies = {
   2: { id: 2, title: 'Fresh', path: '/movies/fresh', hasFile: false, added: new Date(), tags: [] },
   3: { id: 3, title: 'Wanted for long', path: '/movies/wanted', hasFile: false, added: new Date(Date.now() - 30 * day), tags: [] },
 }
+/** What /api/export of the old Burrow Cinema server answers; filled in by test/data.mjs. */
+const oldData = {}
 const fake = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fake')
   let body = ''
   for await (const chunk of req) body += chunk
   const send = (data, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
   if (url.pathname.startsWith('/repo/')) return res.end(readFileSync(join(dist, url.pathname.slice(6))))
+  if (url.pathname.startsWith('/tmdb/')) {
+    seen.push({ path: url.pathname, query: url.search, authorization: req.headers.authorization })
+    const allowed = url.searchParams.get('api_key') === 'tmdb-key' || req.headers.authorization === 'Bearer tmdb.v4.token'
+    return allowed ? send({ results: [{ id: 1, title: 'Trend' }] }) : send({ status_message: 'Invalid API key' }, 401)
+  }
+  if (url.pathname === '/old/api/export') {
+    seen.push({ path: 'export', authorization: req.headers.authorization })
+    return send(oldData)
+  }
   if (req.headers['x-api-key'] !== KEY) return send({ message: 'Unauthorized' }, 401)
-  const path = url.pathname.replace('/api/v3/', '')
+  const isSonarr = url.pathname.startsWith('/sonarr/')
+  const path = url.pathname.replace(/^(\/sonarr)?\/api\/v3\//, '')
   seen.push({ method: req.method, path, query: url.search, body: body && JSON.parse(body) })
-  if (path === 'system/status') return send({ appName: 'Radarr', version: '6.0.0' })
+  if (path === 'system/status') return send({ appName: isSonarr ? 'Sonarr' : 'Radarr', version: '6.0.0' })
   if (path === 'release') return send([{ guid: 'g', title: 'Release', downloadUrl: 'http://indexer/?apikey=secret' }])
+  if (path === 'qualityprofile') return send([{ id: 4, name: 'HD' }, { id: 5, name: 'UHD' }])
+  if (path === 'rootfolder') return send([{ path: '/movies' }])
+  if (path === 'tag') return send(req.method === 'POST' ? { id: 9, label: 'download' } : [])
+  if (path === 'queue/details') return isSonarr ? send({ message: 'Down' }, 500) : send([{ title: 'x', status: 'downloading', size: 100, sizeleft: 58, movie: { title: 'Loading' } }])
+  if (path === 'movie/lookup/tmdb') return send({ title: 'Wish', year: 2030, tmdbId: 77, images: [{ coverType: 'poster', remoteUrl: 'https://image.tmdb.org/t/p/original/a.jpg' }], ratings: { tmdb: { value: 7.5 } } })
+  if (path === 'movie' && url.searchParams.get('tmdbId') === '1') return send([movies[1]])
+  if (path === 'series/lookup') return send([{ title: 'Show', year: 2020, tvdbId: 5, seasons: [{ seasonNumber: 1, monitored: true }, { seasonNumber: 2, monitored: true }] }])
+  if (path === 'series' && req.method === 'POST') return send({ ...JSON.parse(body), id: 12 })
+  if (path === 'movie' && req.method === 'POST' && JSON.parse(body).tmdbId === 77) return send({ ...JSON.parse(body), id: 13 })
   if (path === 'movie' && req.method === 'POST') return send([{ errorMessage: 'This movie has already been added' }], 400)
   if (path.startsWith('movie/')) return send(movies[path.split('/')[1]])
   return send([])
@@ -151,8 +174,13 @@ try {
   ok((await call('GET', ARR, undefined, user)).data.canDelete, 'the right to delete in Jellyfin counts right away')
   ok((await api('DELETE', 'moviefile/1')).status === 200, 'now files can be deleted')
 
+  const context = { base: () => base, call, ok, docker, name, admin, user, userId: signedIn.User.Id, seen, FAKE, KEY, oldData, plugin }
+  await checkData(context)
+  await checkMcp(context)
+
   docker('restart', name)
   await waitForJellyfin()
+  ok((await call('GET', '/BurrowCinema/taste', undefined, user)).data.swipes.length === 1, 'the data survives a restart')
   ok((await api('GET', 'movie/1')).data.title === 'Old', 'the connection survives a restart')
   ok((await call('DELETE', `${ARR}/radarr`, undefined, user)).status === 403, 'a user cannot disconnect')
   ok((await call('DELETE', `${ARR}/radarr`, undefined, admin)).status === 204 && !(await call('GET', ARR, undefined, admin)).data.radarr, 'the admin can')

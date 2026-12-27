@@ -1,17 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, Plus, Server } from 'lucide-react'
-import { useState } from 'react'
+import { BarChart3, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { BurrowMark } from '@/components/BurrowMark'
 import { ProgressBar } from '@/components/DrawParts'
-import { DrawServerDialog } from '@/components/DrawServerSetup'
 import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/PosterCard'
+import { PluginGuide } from '@/components/PluginGuide'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@shared/hooks/useAuth'
-import { describeStatus, DRAW_FRESH, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
+import { describeStatus, DRAW_FRESH, dataServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { plural } from '@shared/format'
 
 const SECTIONS: { status: DrawStatus; title: string }[] = [
@@ -54,22 +54,20 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
 
 export default function Draws() {
   const session = useSession()
-  const [server, setServer] = useState(getDrawServer)
-  const query = useQuery({ queryKey: ['draws'], queryFn: () => listDraws(session), enabled: !!server, ...DRAW_FRESH, refetchInterval: 30_000 })
+  const available = !!dataServer()
+  const query = useQuery({ queryKey: ['draws'], queryFn: () => listDraws(session), enabled: available, ...DRAW_FRESH, refetchInterval: 30_000 })
   const draws = query.data ?? []
 
-  if (!server) {
+  if (!available) {
     return (
       <Page>
         <PageHeader title="Auslosung" />
         <EmptyState
           icon={BurrowMark}
           title="Gemeinsam aussuchen"
-          text="Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den Burrow Cinema Server."
+          text={`Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. ${PLUGIN_HINT}`}
         >
-          <DrawServerDialog onChange={() => setServer(getDrawServer())}>
-            <Button size="lg"><Server /> Server verbinden</Button>
-          </DrawServerDialog>
+          <PluginGuide />
         </EmptyState>
       </Page>
     )

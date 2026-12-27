@@ -4,6 +4,7 @@ const crypto = require('crypto')
 const fs = require('fs')
 const http = require('http')
 const path = require('path')
+const createPluginData = require('./mock-plugin.cjs')
 
 const MEDIA = process.env.MEDIA_DIR || '/tmp/bc-media'
 const TICKS = 10_000_000
@@ -274,16 +275,24 @@ function files(res, api, q, m, list, deleted) {
   return json(res, {})
 }
 
-// The Burrow Cinema plugin (jellyfin-plugin/) with MOCK_ARR_PLUGIN=1: the same Radarr and Sonarr, reached through
-// Jellyfin with the user's login. Without it the app uses the keys in the user's profile.
-function arrPlugin(req, res, p, q, m, body) {
-  if (!process.env.MOCK_ARR_PLUGIN) return notFound(res)
+// The Burrow Cinema plugin (jellyfin-plugin/) with MOCK_PLUGIN=1: the same Radarr, Sonarr and TMDB, reached through
+// Jellyfin with the user's login, and what the plugin stores. Without it the app uses the keys in the user's profile.
+const pluginData = createPluginData(movies)
+function plugin(req, res, p, q, m, body) {
+  if (!process.env.MOCK_PLUGIN) return notFound(res)
   if (!/Token="[^"]+"/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
-  if (p === '/BurrowCinema/Arr') return json(res, { radarr: { url: null }, sonarr: { url: null }, isAdmin: false, canDelete: true })
-  report.pluginArrCalls++
-  const [, kind, path] = /^\/BurrowCinema\/Arr\/(radarr|sonarr)\/api(\/.*)$/.exec(p) ?? []
-  if (!kind) return notFound(res)
-  return (kind === 'radarr' ? radarr : sonarr)(res, `/${kind}/api/v3${path}`, q, m, body)
+  const path = p.replace('/BurrowCinema/', '')
+  if (path === 'Arr') return json(res, { radarr: { url: null }, sonarr: { url: null }, tmdb: true, isAdmin: false, canDelete: true })
+  if (path.startsWith('tmdb/')) return tmdb(res, `/tmdb/3/${path.slice(5)}`, { ...q, api_key: 'test' })
+  const [, kind, rest] = /^Arr\/(radarr|sonarr)\/api(\/.*)$/.exec(path) ?? []
+  if (kind) {
+    report.pluginArrCalls++
+    return (kind === 'radarr' ? radarr : sonarr)(res, `/${kind}/api/v3${rest}`, q, m, body)
+  }
+  const answer = pluginData(m, path, body)
+  if (!answer) return notFound(res)
+  report.pluginDataCalls.push(`${m} ${path}`)
+  return answer.body ? json(res, answer.body, answer.status) : noContent(res)
 }
 
 function release(res, q, m, body, grabs, name) {
@@ -416,7 +425,7 @@ let connectPolls = 0
 const supportChat = []
 const report = {
   supportMessages: [], tmdbRequests: [], llmRequests: [],
-  directArrCalls: 0, pluginArrCalls: 0, ownArrKeys: ['radarr', 'sonarr'], playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  directArrCalls: 0, directTmdbCalls: 0, pluginArrCalls: 0, pluginDataCalls: [], ownKeys: ['radarr', 'sonarr', 'tmdb'], playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
   hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
@@ -622,11 +631,14 @@ function handle(req, res, body) {
   let match
 
   if (p === '/__report') return json(res, report)
-  if (p.startsWith('/BurrowCinema/Arr')) return arrPlugin(req, res, p, q, m, body)
+  if (p.startsWith('/BurrowCinema/')) return plugin(req, res, p, q, m, body)
   if (p.startsWith('/radarr/') || p.startsWith('/sonarr/')) report.directArrCalls++
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
-  if (p.startsWith('/tmdb/3/')) return tmdb(res, p, q)
+  if (p.startsWith('/tmdb/3/')) {
+    report.directTmdbCalls++
+    return tmdb(res, p, q)
+  }
   if (p.startsWith('/llm/v1/')) return llm(res, p, body)
   // Support chat of the Burrow Cinema server: every message gets an answer.
   if (p === '/api/support/messages') {
@@ -667,7 +679,10 @@ function handle(req, res, body) {
   if (p.startsWith('/DisplayPreferences/')) {
     if (m === 'POST') {
       prefs[p] = JSON.parse(body || '{}').CustomPrefs
-      if (prefs[p].settings) report.ownArrKeys = Object.keys(JSON.parse(prefs[p].settings).arr ?? {})
+      if (prefs[p].settings) {
+        const { arr, discover } = JSON.parse(prefs[p].settings)
+        report.ownKeys = [...Object.keys(arr ?? {}), ...(discover?.tmdb ? ['tmdb'] : [])]
+      }
       return noContent(res)
     }
     return json(res, { CustomPrefs: prefs[p] ?? {} })

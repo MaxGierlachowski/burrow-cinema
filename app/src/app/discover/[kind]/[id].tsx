@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { CloudOff, Eye, ThumbsDown } from 'lucide-react-native'
+import { CloudOff, ThumbsDown } from 'lucide-react-native'
 import { View } from 'react-native'
 import { getArrSettings } from '@shared/arr'
 import { discoverSource } from '@shared/discover/source'
@@ -15,9 +15,11 @@ import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrTitle } from '@/components/media/ArrTitle'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
 import { TrailerButton } from '@/components/media/TrailerButton'
+import { SeenButton } from '@/components/swipe/Seen'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
+import { PLUGIN_HINT } from '@shared/plugin'
 import { t } from '@shared/i18n'
 
 /** More like this, without what is in the library. */
@@ -63,29 +65,29 @@ export default function DiscoverTitle() {
   }
 
   const pick: Pick = { ...item, reason }
-  const hide = (text: string) => {
-    hideWithToast(pick, text)
-    router.back()
-  }
   const why = reason && <WhyCard reason={reason} source={source?.label} />
-  const feedback = (
-    <>
-      <Button size="lg" variant="secondary" icon={Eye} onPress={() => hide(t('Als gesehen markiert'))}>
-        {t('Schon gesehen')}
-      </Button>
-      <Button size="lg" variant="ghost" icon={ThumbsDown} onPress={() => hide(t('Wird nicht mehr vorgeschlagen'))}>
-        {t('Nicht interessiert')}
-      </Button>
-    </>
+  const notInterested = (
+    <Button
+      size="lg"
+      variant="ghost"
+      icon={ThumbsDown}
+      onPress={() => {
+        hideWithToast(pick)
+        router.back()
+      }}
+    >
+      {t('Nicht interessiert')}
+    </Button>
   )
   const similar = <Similar kind={kind} id={id} />
 
   // Radarr knows films by TMDB id, Sonarr series by TVDB id.
   const arrId = kind === 'movie' ? id : item.tvdbId
   const arrKind = kind === 'movie' ? 'radarr' : 'sonarr'
+  const folderItem = arrId ? { ...pickItem(pick), key: `${arrKind}:${arrId}`, id: String(arrId) } : pickItem(pick)
   if (arrId && getArrSettings()[arrKind]) {
     return (
-      <ArrTitle source={arrKind} id={String(arrId)} why={why} extraActions={feedback}>
+      <ArrTitle source={arrKind} id={String(arrId)} why={why} onSeen={router.back} extraActions={notInterested}>
         {similar}
       </ArrTitle>
     )
@@ -114,17 +116,16 @@ export default function DiscoverTitle() {
         <View className="gap-3">
           {why}
           <Text className="text-sm text-muted-foreground">
-            {kind === 'movie'
-              ? t('Verbinde Radarr in den Einstellungen, um den Film anzufragen und abzuspielen.')
-              : t('Verbinde Sonarr in den Einstellungen, um die Serie anzufragen und abzuspielen.')}
+            {kind === 'movie' ? t('Anfragen und Abspielen geht mit Radarr.') : t('Anfragen und Abspielen geht mit Sonarr.')} {PLUGIN_HINT}
           </Text>
         </View>
       }
       actions={
         <>
-          {arrId && <AddToFolder item={{ ...pickItem(pick), key: `${arrKind}:${arrId}`, id: String(arrId) }} />}
+          {arrId && <AddToFolder item={folderItem} />}
           <TrailerButton kind={kind} tmdbId={id} />
-          {feedback}
+          <SeenButton item={folderItem} tmdbId={id} onSeen={router.back} />
+          {notInterested}
         </>
       }
     >
