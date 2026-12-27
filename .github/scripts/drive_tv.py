@@ -261,7 +261,7 @@ def app_update():
     if not check('focus Einstellungen in the sidebar', focus_to('Einstellungen', 'DOWN', 8), str(focused())):
         return
     key('KEYCODE_DPAD_CENTER', pause=4)
-    if not check('focus Nach Updates suchen', focus_to('Nach Updates suchen', 'DOWN', 30), str(focused())):
+    if not check('focus Nach Updates suchen', focus_to('Nach Updates suchen', 'DOWN', 45), str(focused())):
         return
     shot('tv-2-settings')
     key('KEYCODE_DPAD_CENTER')
