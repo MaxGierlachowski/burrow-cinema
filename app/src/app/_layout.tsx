@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
 import { AnalyticsConsentSheet } from '@/components/AnalyticsConsent'
 import { BootSplash } from '@/components/BootSplash'
 import { SeasonalShow } from '@/components/SeasonalShow'
+import { UpdateBanner } from '@/components/UpdateBanner'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
@@ -111,6 +112,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="support" options={{ animation: PUSH }} />
       </Stack>
       <CastMiniBar />
+      <UpdateBanner />
       <AnalyticsConsentSheet signedIn={!!session} />
     </CastPlaybackProvider>
   )

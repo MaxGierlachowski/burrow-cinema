@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
 import { useTopShelf } from '@/components/home/useTopShelf'
 import { colors } from '@shared/theme'
+import { useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
 import { TvTabs } from '@/components/tv/TvTabs'
 import { features } from '@/lib/features'
@@ -43,6 +44,7 @@ function AppleTvSidebar() {
 /** The badge polls Radarr and Sonarr, so only the phone tabs, which show it, ask for it. */
 function PhoneTabs() {
   const active = useActiveDownloadCount()
+  const content = { backgroundColor: colors.background, paddingBottom: useUpdateBannerSpace() }
   return (
     <NativeTabs
       backgroundColor={colors.card}
@@ -55,28 +57,28 @@ function PhoneTabs() {
       badgeBackgroundColor={colors.primary}
       labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary } }}
     >
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="index" contentStyle={content}>
         <NativeTabs.Trigger.Label>{t('Bibliothek')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'film', selected: 'film.fill' }} md="movie" />
       </NativeTabs.Trigger>
       {/* Phones: search and Entdecken share one tab, TVs have both in the sidebar. */}
-      <NativeTabs.Trigger name="search">
+      <NativeTabs.Trigger name="search" contentStyle={content}>
         <NativeTabs.Trigger.Label>{isTV ? t('Suche') : t('Entdecken')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={isTV ? 'magnifyingglass' : 'safari'} md={isTV ? 'search' : 'explore'} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="discover" hidden={!isTV}>
+      <NativeTabs.Trigger name="discover" contentStyle={content} hidden={!isTV}>
         <NativeTabs.Trigger.Label>{t('Entdecken')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="safari" md="explore" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="draws" hidden={isTV}>
+      <NativeTabs.Trigger name="draws" contentStyle={content} hidden={isTV}>
         <NativeTabs.Trigger.Label>{t('Auslosung')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'dice', selected: 'dice.fill' }} md="casino" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="folders">
+      <NativeTabs.Trigger name="folders" contentStyle={content}>
         <NativeTabs.Trigger.Label>{t('Ordner')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder_special" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="downloads">
+      <NativeTabs.Trigger name="downloads" contentStyle={content}>
         <NativeTabs.Trigger.Label>Downloads</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'arrow.down.circle', selected: 'arrow.down.circle.fill' }} md="download" />
         <NativeTabs.Trigger.Badge hidden={!active}>{String(active)}</NativeTabs.Trigger.Badge>
