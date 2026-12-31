@@ -15,6 +15,10 @@ public class Services : IPluginServiceRegistrator
         services.AddSingleton<Tastes>();
         services.AddSingleton<TmdbClient>();
         services.AddSingleton<OAuth>();
+        services.AddSingleton<Shelfarr>();
+        services.AddSingleton<Audiobookshelf>();
+        services.AddSingleton<AudiobookRequests>();
+        services.AddSingleton<Listening>();
         services.AddScoped<McpTools>();
     }
 }
