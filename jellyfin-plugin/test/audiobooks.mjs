@@ -85,11 +85,11 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
       throw new Error(`${what} did not start\n${docker('logs', '--tail', '40', container)}`)
     }
     const waitForAbs = () => waitFor('Audiobookshelf', async () => (await absCall('GET', '/status')).data?.app === 'audiobookshelf', abs)
-    /** Ruby inside Shelfarr, as its own user; prints what the script puts. */
+    /** Ruby inside Shelfarr, through its entrypoint for the generated keys; the last line is what the script puts. */
     const rails = (ruby) => {
       writeFileSync(join(files, 'run.rb'), ruby)
       docker('cp', join(files, 'run.rb'), `${shelfarr}:/tmp/run.rb`)
-      return docker('exec', shelfarr, 'gosu', 'rails', 'bin/rails', 'runner', '/tmp/run.rb')
+      return docker('exec', shelfarr, '/rails/bin/docker-entrypoint', './bin/rails', 'runner', '/tmp/run.rb')
     }
 
     await waitFor('Shelfarr', async () => (await fetch(`http://${port(shelfarr, '127.0.0.1')}/up`)).ok, shelfarr)
