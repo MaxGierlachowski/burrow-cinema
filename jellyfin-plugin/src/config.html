@@ -53,10 +53,14 @@
             shelfarrKey: 'API Token',
             audiobookshelf: 'Für die Hörbücher und das Abspielen. In Audiobookshelf unter Einstellungen, API Keys einen Key für ein Admin Konto anlegen. Damit legt das Plugin für jeden Jellyfin Benutzer ein eigenes Konto an.',
             accountsTitle: 'Audiobookshelf Konten',
-            accounts: 'Jeder Jellyfin Benutzer bekommt beim ersten Hören ein eigenes Konto. Hat jemand schon eines, hier verknüpfen. Dabei wird nichts gelöscht.',
+            accounts: 'Jeder Jellyfin Benutzer bekommt beim ersten Hören ein eigenes Konto. Hat jemand schon eines, hier verknüpfen. Zurück auf automatisch nimmt wieder das eigene Konto mit seinem Fortschritt. Es wird nichts gelöscht.',
             automatic: 'Eigenes Konto (automatisch)',
             notYet: 'noch keines',
-            linked: 'Verknüpft',
+            apply: 'Übernehmen',
+            newOwn: 'ein neues eigenes Konto',
+            confirm: (person, from, to) => person + ': von ' + from + ' zu ' + to + ' wechseln? Es wird nichts gelöscht.',
+            linked: (name) => 'Verknüpft mit ' + name,
+            unlinked: 'Zurück beim eigenen Konto',
             importTitle: 'Daten vom alten Burrow Cinema Server',
             import: 'Übernimmt einmalig Auslosungen, geteilte Ordner und Swipe Antworten. Was hier schon liegt, bleibt unverändert.',
             importUrl: 'Adresse des alten Servers',
@@ -85,10 +89,14 @@
             shelfarrKey: 'API token',
             audiobookshelf: 'For the audiobooks and playback. In Audiobookshelf, create a key for an admin account under Settings, API Keys. The plugin uses it to create an account of their own for every Jellyfin user.',
             accountsTitle: 'Audiobookshelf accounts',
-            accounts: 'Every Jellyfin user gets an account of their own when they first listen. If someone already has one, link it here. Nothing is deleted.',
+            accounts: 'Every Jellyfin user gets an account of their own when they first listen. If someone already has one, link it here. Back to automatic returns to their own account with its progress. Nothing is deleted.',
             automatic: 'Own account (automatic)',
             notYet: 'none yet',
-            linked: 'Linked',
+            apply: 'Apply',
+            newOwn: 'a new account of their own',
+            confirm: (person, from, to) => person + ': switch from ' + from + ' to ' + to + '? Nothing is deleted.',
+            linked: (name) => 'Linked to ' + name,
+            unlinked: 'Back to their own account',
             importTitle: 'Data of the old Burrow Cinema server',
             import: 'Takes over draws, shared folders and swipe answers once. What is already here stays as it is.',
             importUrl: 'Address of the old server',
@@ -164,35 +172,61 @@
       }
 
       // One row per Jellyfin user: their own account, or one that already existed in Audiobookshelf, linked by the admin.
+      // A change only happens with the button and after a confirmation that names both accounts.
+      const notes = {}
       const loadAccounts = async () => {
         const [{ accounts, audiobookshelf }, people] = await Promise.all([call('GET', 'Audiobooks/accounts'), ApiClient.getUsers()])
+        const nameOf = (id) => audiobookshelf.find((u) => u.id === id)?.username ?? id
         const list = page.querySelector('.burrowAccountList')
         list.replaceChildren()
         for (const person of people) {
           const id = person.Id.replace(/-/g, '')
           const account = accounts[id]
+          const own = account?.own ? nameOf(account.own) : null
+          const current = account?.linked ? account.id : ''
+          const label = (value) => (value ? nameOf(value) : text.automatic + ': ' + (own ?? text.notYet))
           const row = document.createElement('div')
           row.className = 'inputContainer'
-          const label = document.createElement('label')
-          label.className = 'inputLabel'
-          label.style.display = 'block'
-          label.textContent = person.Name
+          const title = document.createElement('label')
+          title.className = 'inputLabel'
+          title.style.display = 'block'
+          title.textContent = person.Name
           const select = document.createElement('select')
           select.className = 'emby-select-withcolor emby-select'
           select.style.width = '100%'
-          const own = account && !account.linked ? account.username || account.id : text.notYet
-          select.append(new Option(text.automatic + ': ' + own, ''))
+          select.append(new Option(label(''), ''))
           for (const user of audiobookshelf.filter((u) => u.type !== 'root')) select.append(new Option(user.username + ' (' + user.type + ')', user.id))
-          select.value = account && account.linked ? account.id : ''
+          select.value = current
+          const apply = document.createElement('button')
+          apply.type = 'button'
+          apply.className = 'raised button-submit emby-button'
+          apply.textContent = text.apply
+          apply.disabled = true
           const state = document.createElement('p')
           state.className = 'fieldDescription'
           state.setAttribute('role', 'status')
+          state.textContent = notes[id] ?? ''
+          delete notes[id]
           select.addEventListener('change', () => {
-            const change = select.value ? call('PUT', 'Audiobooks/accounts/' + id, { absUserId: select.value }) : call('DELETE', 'Audiobooks/accounts/' + id)
-            change.then(() => (state.textContent = text.linked)).catch((error) => (state.textContent = error.message))
+            apply.disabled = select.value === current
+            state.textContent = ''
           })
-          label.append(select)
-          row.append(label, state)
+          apply.addEventListener('click', async () => {
+            const target = select.value
+            const goal = target ? nameOf(target) : own ?? text.newOwn
+            if (!confirm(text.confirm(person.Name, (current ? nameOf(current) : own) ?? text.notYet, goal))) return
+            apply.disabled = true
+            try {
+              await (target ? call('PUT', 'Audiobooks/accounts/' + id, { absUserId: target }) : call('DELETE', 'Audiobooks/accounts/' + id))
+              notes[id] = target ? text.linked(goal) : text.unlinked
+              await loadAccounts()
+            } catch (error) {
+              select.value = current
+              state.textContent = error.message
+            }
+          })
+          title.append(select)
+          row.append(title, apply, state)
           list.append(row)
         }
       }

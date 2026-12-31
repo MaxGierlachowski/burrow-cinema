@@ -6,6 +6,7 @@ using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.BurrowCinema;
 
@@ -18,7 +19,7 @@ public sealed record ProgressRequest(double? CurrentTime, double? TimeListened, 
 [Authorize]
 [Route("BurrowCinema/Audiobooks")]
 [RequestSizeLimit(16_384)]
-public class AudiobookLibraryController(Audiobookshelf abs, Listening listening, IUserManager users, IHttpClientFactory factory) : BurrowController
+public class AudiobookLibraryController(Audiobookshelf abs, Listening listening, IUserManager users, IHttpClientFactory factory, ILogger<AudiobookLibraryController> logger) : BurrowController
 {
     private const string Base = "/BurrowCinema/Audiobooks";
 
@@ -188,12 +189,12 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
             return NotFound();
         }
 
-        var response = await Track(playback, index, cancel).ConfigureAwait(false);
+        var session = playback.AbsSessionId;
+        var response = await Track(session, index, cancel).ConfigureAwait(false);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             response.Dispose();
-            playback.AbsSessionId = Upstream.Text((await Open(playback.User, playback.ItemId, playback.Device, cancel).ConfigureAwait(false))["id"])!;
-            response = await Track(playback, index, cancel).ConfigureAwait(false);
+            response = await Track(await Reopen(playback, session, cancel).ConfigureAwait(false), index, cancel).ConfigureAwait(false);
         }
 
         using (response)
@@ -224,10 +225,10 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         }
     }
 
-    private async Task<HttpResponseMessage> Track(Playback playback, int index, CancellationToken cancel)
+    private async Task<HttpResponseMessage> Track(string session, int index, CancellationToken cancel)
     {
         // The public track route of Audiobookshelf needs no key; its session id stays on the server.
-        using var request = Upstream.Request(new HttpMethod(Request.Method), $"{Audiobookshelf.Server.Url}/public/session/{playback.AbsSessionId}/track/{index}", null);
+        using var request = Upstream.Request(new HttpMethod(Request.Method), $"{Audiobookshelf.Server.Url}/public/session/{session}/track/{index}", null);
         if (Request.Headers.Range.Count > 0)
         {
             request.Headers.TryAddWithoutValidation("Range", Request.Headers.Range.ToString());
@@ -248,11 +249,12 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         var playback = listening.Find(id, Me.Id) ?? throw new UserException(StatusCodes.Status404NotFound, "Die Wiedergabe ist beendet");
         var position = await Body<ProgressRequest>().ConfigureAwait(false);
         var body = new JsonObject { ["currentTime"] = Check(position.CurrentTime ?? -1, 1_000_000), ["timeListened"] = Check(position.TimeListened ?? 0, 86_400) };
-        var answer = await abs.Send(Me, HttpMethod.Post, $"session/{playback.AbsSessionId}/{action}", body, cancel).ConfigureAwait(false);
+        var session = playback.AbsSessionId;
+        var answer = await abs.Send(Me, HttpMethod.Post, $"session/{session}/{action}", body, cancel).ConfigureAwait(false);
         if (answer.Status == StatusCodes.Status404NotFound && action == "sync")
         {
-            playback.AbsSessionId = Upstream.Text((await Open(Me, playback.ItemId, playback.Device, cancel).ConfigureAwait(false))["id"])!;
-            answer = await abs.Send(Me, HttpMethod.Post, $"session/{playback.AbsSessionId}/sync", body, cancel).ConfigureAwait(false);
+            session = await Reopen(playback, session, cancel).ConfigureAwait(false);
+            answer = await abs.Send(Me, HttpMethod.Post, $"session/{session}/sync", body, cancel).ConfigureAwait(false);
         }
         else if (answer.Status == StatusCodes.Status404NotFound)
         {
@@ -266,6 +268,29 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         }
 
         return answer.Ok ? NoContent() : Message(StatusCodes.Status502BadGateway, $"Audiobookshelf: Fehler {answer.Status}");
+    }
+
+    /// <summary>
+    /// Opens the Audiobookshelf session again after it answered 404 for the dead one. Calls at the same time (several
+    /// ranges, a sync) wait for the first and use its session: each new one would end the one before for this device.
+    /// </summary>
+    private async Task<string> Reopen(Playback playback, string dead, CancellationToken cancel)
+    {
+        await playback.Reopening.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            if (playback.AbsSessionId == dead)
+            {
+                playback.AbsSessionId = Upstream.Text((await Open(playback.User, playback.ItemId, playback.Device, cancel).ConfigureAwait(false))["id"])!;
+                logger.LogInformation("Reopened an Audiobookshelf session for a playback");
+            }
+
+            return playback.AbsSessionId;
+        }
+        finally
+        {
+            playback.Reopening.Release();
+        }
     }
 
     private async Task<JsonNode> Open(Person user, string itemId, string device, CancellationToken cancel)

@@ -77,6 +77,7 @@ public class AudiobookSettingsController(Shelfarr shelfarr, Audiobookshelf abs, 
                 ["id"] = account.AbsUserId,
                 ["username"] = Upstream.Text(absUsers.Find(user => Upstream.Text(user["id"]) == account.AbsUserId)?["username"]),
                 ["linked"] = account.Linked,
+                ["own"] = account.Own,
             };
         }
 

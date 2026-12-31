@@ -134,15 +134,19 @@ public sealed class Database : IDisposable
           PRIMARY KEY (server, id)
         );
         CREATE INDEX IF NOT EXISTS audiobook_requests_by_user ON audiobook_requests (user_id);
-        -- The Audiobookshelf account of each Jellyfin user and its own API key, so progress never mixes. linked is 1
-        -- when an admin linked an account that already existed.
+        -- The Audiobookshelf account of each Jellyfin user and its own API key, so progress never mixes. server is the
+        -- Audiobookshelf address: keys and accounts only exist there. linked is 1 when an admin linked an account that
+        -- already existed; own_abs_user_id keeps the account the plugin created, to go back to it.
         CREATE TABLE IF NOT EXISTS audiobook_accounts (
-          user_id TEXT PRIMARY KEY,
+          server TEXT NOT NULL,
+          user_id TEXT NOT NULL,
           abs_user_id TEXT NOT NULL,
           key_id TEXT NOT NULL,
           api_key TEXT NOT NULL,
           linked INTEGER NOT NULL,
-          created_at INTEGER NOT NULL
+          own_abs_user_id TEXT,
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (server, user_id)
         );
         """;
 

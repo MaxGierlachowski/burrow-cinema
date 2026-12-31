@@ -63,6 +63,8 @@ Im Docker Netzwerk ist die Adresse meist `http://shelfarr:80`. Ein alter, global
 
 In Shelfarr stehen alle Anfragen unter diesem einen Benutzer. Wer in Jellyfin angefragt hat, merkt sich das Plugin und schreibt es zusätzlich in die Notiz der Anfrage.
 
+Shelfarr erlaubt für ein Buch nur eine laufende Hörbuch Anfrage, auch in verschiedenen Sprachen. Eine zweite Sprache lässt sich erst anfragen, wenn die erste fertig, fehlgeschlagen oder abgebrochen ist. Bis dahin meldet die App „Das Hörbuch ist schon angefragt“.
+
 ### Audiobookshelf einrichten
 
 1. In Audiobookshelf mit einem **Admin** oder dem Root Konto anmelden.
@@ -77,7 +79,10 @@ Gezeigt werden nur Bibliotheken für Bücher und darin nur Bücher mit Audio. Po
 
 * Beim ersten Hören legt das Plugin für jeden Jellyfin Benutzer ein eigenes Konto an: Typ Benutzer, Zugriff auf alle Bibliotheken, ohne Hochladen, Ändern, Löschen und Herunterladen, mit zufälligem Passwort. Der Key dazu liegt in `burrowcinema.db`.
 * Gibt es in Audiobookshelf schon ein Konto mit demselben Namen, nimmt das Plugin es **nicht**, sondern legt eines mit dem Namen `name-burrow` an. Sonst könnte jemand mit einem passend benannten Konto fremden Fortschritt lesen.
-* Hat jemand schon ein Konto mit Fortschritt, verknüpft es der Admin in den Plugin Einstellungen unter **Audiobookshelf Konten**. Das Root Konto lässt sich nicht verknüpfen. Ein Wechsel löscht nichts, das bisherige Konto bleibt in Audiobookshelf erhalten. Nur der Key, den das Plugin dafür hatte, wird abgeschaltet.
+* Hat jemand schon ein Konto mit Fortschritt, verknüpft es der Admin in den Plugin Einstellungen unter **Audiobookshelf Konten** mit **Übernehmen**. Das Root Konto lässt sich nicht verknüpfen. Ein Wechsel löscht nichts, das bisherige Konto bleibt in Audiobookshelf erhalten. Nur der Key, den das Plugin dafür hatte, wird abgeschaltet.
+* Zurück auf **automatisch** nimmt wieder das Konto, das das Plugin für diesen Benutzer angelegt hatte, mit seinem Fortschritt. Nur wenn es in Audiobookshelf gelöscht wurde, entsteht beim nächsten Hören ein neues.
+* Die Konten gehören zur eingetragenen Adresse von Audiobookshelf. Wird eine andere Adresse eingetragen, gilt das als anderer Server: Dort bekommt jeder ein neues Konto. Zurück auf die alte Adresse sind die alten Konten wieder da. Wer nur den Namen des Servers ändert, verliert so die Zuordnung, bis die alte Adresse wieder drin steht.
+* Neue Konten sehen keine Bücher, die in Audiobookshelf als **Explicit** markiert sind. Sie fehlen dann einfach in Liste und Suche, ohne Hinweis. Wer sie freigeben will, setzt in Audiobookshelf unter **Einstellungen**, **Benutzer** beim jeweiligen Konto das Recht **Can Access Explicit Content**.
 * Wer zusätzlich eine Audiobookshelf App benutzen will, braucht ein Passwort: Das setzt ein Admin in Audiobookshelf unter **Einstellungen**, **Benutzer** beim jeweiligen Konto. Der Fortschritt ist dann in beiden Apps derselbe.
 * Wurde ein Key in Audiobookshelf gelöscht, holt das Plugin beim nächsten Aufruf einen neuen. Wurde ein automatisch angelegtes Konto gelöscht, legt es ein neues an. Fehlt ein verknüpftes Konto, meldet die App einen Fehler, bis der Admin neu verknüpft. Ein anderes Konto nimmt das Plugin nie stillschweigend.
 

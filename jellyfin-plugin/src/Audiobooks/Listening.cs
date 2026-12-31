@@ -20,6 +20,9 @@ public sealed class Playback(string id, Person user, string itemId, string devic
 
     public string AbsSessionId { get; set; } = absSessionId;
 
+    /// <summary>Held while the Audiobookshelf session is opened again, so parallel calls open it once.</summary>
+    public SemaphoreSlim Reopening { get; } = new(1, 1);
+
     /// <summary>The track numbers of the book, as Audiobookshelf counts them.</summary>
     public IReadOnlySet<int> Tracks { get; } = tracks;
 

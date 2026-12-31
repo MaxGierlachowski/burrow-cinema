@@ -4,8 +4,11 @@ using Microsoft.AspNetCore.Http;
 
 namespace Jellyfin.Plugin.BurrowCinema;
 
-/// <summary>The Audiobookshelf account of a Jellyfin user, with the key the plugin uses for it.</summary>
-public sealed record Account(string UserId, string AbsUserId, string KeyId, string Key, bool Linked);
+/// <summary>
+/// The Audiobookshelf account of a Jellyfin user, with the key the plugin uses for it. Own is the account the plugin
+/// created for the user, kept while a linked one is in use, so unlinking goes back to it and its progress.
+/// </summary>
+public sealed record Account(string UserId, string AbsUserId, string KeyId, string Key, bool Linked, string? Own);
 
 /// <summary>
 /// Audiobookshelf with one account per Jellyfin user, so progress counts per person, also in the Audiobookshelf app.
@@ -149,7 +152,7 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
     }
 
     /// <summary>All accounts with the Jellyfin user they belong to.</summary>
-    public List<Account> Accounts() => db.Query($"SELECT user_id, abs_user_id, key_id, api_key, linked FROM audiobook_accounts", Read);
+    public List<Account> Accounts() => db.Query($"SELECT user_id, abs_user_id, key_id, api_key, linked, own_abs_user_id FROM audiobook_accounts WHERE server = {Server.Url}", Read);
 
     /// <summary>The users of Audiobookshelf, for the admin who links accounts.</summary>
     public async Task<JsonArray> Users(CancellationToken cancel) => (await Admin(HttpMethod.Get, "users", null, cancel).ConfigureAwait(false))?["users"] as JsonArray ?? [];
@@ -167,7 +170,7 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
             throw new UserException(StatusCodes.Status400BadRequest, "Das Root Konto von Audiobookshelf wird nicht verknüpft");
         }
 
-        if (Accounts().Any(account => account.AbsUserId == absUserId && account.UserId != user.Id))
+        if (Accounts().Any(account => account.UserId != user.Id && (account.AbsUserId == absUserId || account.Own == absUserId)))
         {
             throw new UserException(StatusCodes.Status409Conflict, "Dieses Audiobookshelf Konto ist schon mit einem anderen Jellyfin Benutzer verknüpft");
         }
@@ -175,9 +178,17 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         await gate.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
+            var current = Stored(user.Id);
+            var own = current?.Linked == false ? current.AbsUserId : current?.Own;
+            if (absUserId == own)
+            {
+                await BackToOwn(user.Id, cancel).ConfigureAwait(false);
+                return;
+            }
+
             var (keyId, key) = await Issue(absUserId, cancel).ConfigureAwait(false);
-            await SwitchOff(Stored(user.Id), cancel).ConfigureAwait(false);
-            Store(new Account(user.Id, absUserId, keyId, key, true));
+            await SwitchOff(current, cancel).ConfigureAwait(false);
+            Store(new Account(user.Id, absUserId, keyId, key, true, own));
         }
         finally
         {
@@ -185,19 +196,40 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         }
     }
 
-    /// <summary>Back to an account of its own, made on the next use. The old account stays in Audiobookshelf.</summary>
+    /// <summary>
+    /// Back to the account the plugin created for the user, with a new key, when it still exists; otherwise a new one
+    /// is made on the next use. The linked account stays in Audiobookshelf.
+    /// </summary>
     public async Task Unlink(string userId, CancellationToken cancel)
     {
         await gate.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
-            await SwitchOff(Stored(userId), cancel).ConfigureAwait(false);
-            db.Run($"DELETE FROM audiobook_accounts WHERE user_id = {userId}");
+            await BackToOwn(userId, cancel).ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    private async Task BackToOwn(string userId, CancellationToken cancel)
+    {
+        if (Stored(userId) is not { Linked: true } current)
+        {
+            return;
+        }
+
+        await SwitchOff(current, cancel).ConfigureAwait(false);
+        var own = current.Own is null ? null : await Admin(HttpMethod.Get, $"users/{Uri.EscapeDataString(current.Own)}", null, cancel, allowMissing: true).ConfigureAwait(false);
+        if (own is null)
+        {
+            db.Run($"DELETE FROM audiobook_accounts WHERE server = {Server.Url} AND user_id = {userId}");
+            return;
+        }
+
+        var (keyId, key) = await Issue(current.Own!, cancel).ConfigureAwait(false);
+        Store(new Account(userId, current.Own!, keyId, key, false, current.Own));
     }
 
     private static UserException Error(Answer answer) => answer.Status switch
@@ -223,7 +255,7 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         try
         {
             var (keyId, key) = await Issue(absUserId, cancel).ConfigureAwait(false);
-            var account = new Account(me.Id, absUserId, keyId, key, false);
+            var account = new Account(me.Id, absUserId, keyId, key, false, absUserId);
             Store(account);
             return account;
         }
@@ -257,7 +289,7 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
                     throw new UserException(StatusCodes.Status409Conflict, "Dein Audiobookshelf Konto gibt es nicht mehr. Der Admin muss es im Burrow Cinema Plugin neu verknüpfen");
                 }
 
-                db.Run($"DELETE FROM audiobook_accounts WHERE user_id = {me.Id}");
+                db.Run($"DELETE FROM audiobook_accounts WHERE server = {Server.Url} AND user_id = {me.Id}");
                 return await Create(me, cancel).ConfigureAwait(false);
             }
 
@@ -319,11 +351,12 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
 
     private static string Secret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
 
-    private Account? Stored(string userId) =>
-        db.Query($"SELECT user_id, abs_user_id, key_id, api_key, linked FROM audiobook_accounts WHERE user_id = {userId}", Read).FirstOrDefault();
+    private Account? Stored(string userId) => db.Query(
+        $"SELECT user_id, abs_user_id, key_id, api_key, linked, own_abs_user_id FROM audiobook_accounts WHERE server = {Server.Url} AND user_id = {userId}", Read).FirstOrDefault();
 
     private void Store(Account account) => db.Run(
-        $"INSERT OR REPLACE INTO audiobook_accounts (user_id, abs_user_id, key_id, api_key, linked, created_at) VALUES ({account.UserId}, {account.AbsUserId}, {account.KeyId}, {account.Key}, {(account.Linked ? 1 : 0)}, {Database.Now})");
+        $"INSERT OR REPLACE INTO audiobook_accounts (server, user_id, abs_user_id, key_id, api_key, linked, own_abs_user_id, created_at) VALUES ({Server.Url}, {account.UserId}, {account.AbsUserId}, {account.KeyId}, {account.Key}, {(account.Linked ? 1 : 0)}, {account.Own}, {Database.Now})");
 
-    private static Account Read(Microsoft.Data.Sqlite.SqliteDataReader row) => new(row.GetString(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetInt32(4) == 1);
+    private static Account Read(Microsoft.Data.Sqlite.SqliteDataReader row) =>
+        new(row.GetString(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetInt32(4) == 1, row.IsDBNull(5) ? null : row.GetString(5));
 }
