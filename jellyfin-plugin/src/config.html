@@ -18,6 +18,13 @@
       <form data-kind="radarr" class="burrowForm"><h2>Radarr</h2></form>
       <form data-kind="sonarr" class="burrowForm"><h2>Sonarr</h2></form>
       <form data-kind="tmdb" class="burrowForm"><h2>TMDB</h2></form>
+      <form data-kind="shelfarr" class="burrowForm"><h2>Shelfarr</h2></form>
+      <form data-kind="audiobookshelf" class="burrowForm"><h2>Audiobookshelf</h2></form>
+      <div class="burrowAccounts" hidden>
+        <h2 data-text="accountsTitle"></h2>
+        <p class="fieldDescription" data-text="accounts"></p>
+        <div class="burrowAccountList"></div>
+      </div>
       <h2>Claude</h2>
       <p data-text="mcp"></p>
       <p><code class="burrowMcp"></code></p>
@@ -42,6 +49,14 @@
             connected: 'Verbunden',
             off: 'Nicht eingerichtet',
             mcp: 'Diese Adresse in Claude als eigenen Connector eintragen. Jeder meldet sich dort mit seinem Jellyfin Konto an. Jellyfin muss dafür aus dem Internet über https erreichbar sein.',
+            shelfarr: 'Für Hörbuch Anfragen. In Shelfarr unter Profil, API Tokens einen Token mit search:read, requests:read und requests:write anlegen. Alle Anfragen laufen über diesen Benutzer.',
+            shelfarrKey: 'API Token',
+            audiobookshelf: 'Für die Hörbücher und das Abspielen. In Audiobookshelf unter Einstellungen, API Keys einen Key für ein Admin Konto anlegen. Damit legt das Plugin für jeden Jellyfin Benutzer ein eigenes Konto an.',
+            accountsTitle: 'Audiobookshelf Konten',
+            accounts: 'Jeder Jellyfin Benutzer bekommt beim ersten Hören ein eigenes Konto. Hat jemand schon eines, hier verknüpfen. Dabei wird nichts gelöscht.',
+            automatic: 'Eigenes Konto (automatisch)',
+            notYet: 'noch keines',
+            linked: 'Verknüpft',
             importTitle: 'Daten vom alten Burrow Cinema Server',
             import: 'Übernimmt einmalig Auslosungen, geteilte Ordner und Swipe Antworten. Was hier schon liegt, bleibt unverändert.',
             importUrl: 'Adresse des alten Servers',
@@ -66,6 +81,14 @@
             connected: 'Connected',
             off: 'Not set up',
             mcp: 'Add this address to Claude as a custom connector. Everyone signs in there with their own Jellyfin account. Jellyfin has to be reachable from the internet over https.',
+            shelfarr: 'For audiobook requests. In Shelfarr, create a token with search:read, requests:read and requests:write under Profile, API tokens. All requests go through this user.',
+            shelfarrKey: 'API token',
+            audiobookshelf: 'For the audiobooks and playback. In Audiobookshelf, create a key for an admin account under Settings, API Keys. The plugin uses it to create an account of their own for every Jellyfin user.',
+            accountsTitle: 'Audiobookshelf accounts',
+            accounts: 'Every Jellyfin user gets an account of their own when they first listen. If someone already has one, link it here. Nothing is deleted.',
+            automatic: 'Own account (automatic)',
+            notYet: 'none yet',
+            linked: 'Linked',
             importTitle: 'Data of the old Burrow Cinema server',
             import: 'Takes over draws, shared folders and swipe answers once. What is already here stays as it is.',
             importUrl: 'Address of the old server',
@@ -78,6 +101,25 @@
               'Die Adresse fehlt': 'The address is missing',
               'Unter dieser Adresse läuft kein Burrow Cinema Server': 'There is no Burrow Cinema server at this address',
               'Der alte Server ist von Jellyfin aus nicht erreichbar': 'The old server cannot be reached from Jellyfin',
+              'Adresse und Schlüssel fehlen': 'Address and key are required',
+              'Unter dieser Adresse läuft kein Shelfarr': 'There is no Shelfarr at this address',
+              'Unter dieser Adresse läuft kein Audiobookshelf': 'There is no Audiobookshelf at this address',
+              'Shelfarr ist vom Jellyfin Server aus nicht erreichbar': 'Shelfarr cannot be reached from the Jellyfin server',
+              'Audiobookshelf ist vom Jellyfin Server aus nicht erreichbar': 'Audiobookshelf cannot be reached from the Jellyfin server',
+              'Der Shelfarr Token ist ungültig': 'The Shelfarr token is not valid',
+              'Dem Shelfarr Token fehlt das Recht search:read': 'The Shelfarr token lacks the scope search:read',
+              'Dem Shelfarr Token fehlt das Recht requests:read': 'The Shelfarr token lacks the scope requests:read',
+              'Dem Shelfarr Token fehlt das Recht requests:write': 'The Shelfarr token lacks the scope requests:write',
+              'Der Audiobookshelf API Key ist ungültig': 'The Audiobookshelf API key is not valid',
+              'Der Audiobookshelf API Key muss einem Admin gehören': 'The Audiobookshelf API key has to belong to an admin',
+              'Der Audiobookshelf API Key im Burrow Cinema Plugin ist ungültig': 'The Audiobookshelf API key in the plugin is not valid',
+              'Das Root Konto von Audiobookshelf wird nicht verknüpft': 'The root account of Audiobookshelf is not linked',
+              'Dieses Audiobookshelf Konto gibt es nicht': 'This Audiobookshelf account does not exist',
+              'Dieses Audiobookshelf Konto ist schon mit einem anderen Jellyfin Benutzer verknüpft': 'This Audiobookshelf account is already linked to another Jellyfin user',
+              'Der Audiobookshelf API Key im Burrow Cinema Plugin muss einem Admin gehören': 'The Audiobookshelf API key in the plugin has to belong to an admin',
+              'Der Shelfarr Token gehört zu keinem Benutzer. Bitte einen Token aus dem Profil eines Benutzers nehmen': 'The Shelfarr token belongs to no user. Please create one in the profile of a user',
+              'Diesen Jellyfin Benutzer gibt es nicht': 'This Jellyfin user does not exist',
+              'Bitte ein Audiobookshelf Konto wählen': 'Please choose an Audiobookshelf account',
             },
           }
 
@@ -99,6 +141,8 @@
         radarr: arr('http://radarr:7878'),
         sonarr: arr('http://sonarr:8989'),
         tmdb: { hint: text.tmdb, key: text.token, path: () => 'tmdb', body: (form) => ({ token: form.key.value }) },
+        shelfarr: { ...arr('http://shelfarr:80'), hint: text.shelfarr, key: text.shelfarrKey, path: (kind) => 'Audiobooks/' + kind },
+        audiobookshelf: { ...arr('http://audiobookshelf:80'), hint: text.audiobookshelf, path: (kind) => 'Audiobooks/' + kind },
         import: { hint: text.import, url: text.importUrl, placeholder: 'https://…' },
       }
       const forms = [...page.querySelectorAll('.burrowForm')]
@@ -114,6 +158,42 @@
           form.key.value = ''
           form.key.placeholder = server ? text.stored : ''
           form.querySelector('.burrowState').textContent = server ? text.connected : text.off
+        }
+        page.querySelector('.burrowAccounts').hidden = !status.audiobookshelf
+        if (status.audiobookshelf) loadAccounts().catch((error) => (page.querySelector('.burrowAccountList').textContent = error.message))
+      }
+
+      // One row per Jellyfin user: their own account, or one that already existed in Audiobookshelf, linked by the admin.
+      const loadAccounts = async () => {
+        const [{ accounts, audiobookshelf }, people] = await Promise.all([call('GET', 'Audiobooks/accounts'), ApiClient.getUsers()])
+        const list = page.querySelector('.burrowAccountList')
+        list.replaceChildren()
+        for (const person of people) {
+          const id = person.Id.replace(/-/g, '')
+          const account = accounts[id]
+          const row = document.createElement('div')
+          row.className = 'inputContainer'
+          const label = document.createElement('label')
+          label.className = 'inputLabel'
+          label.style.display = 'block'
+          label.textContent = person.Name
+          const select = document.createElement('select')
+          select.className = 'emby-select-withcolor emby-select'
+          select.style.width = '100%'
+          const own = account && !account.linked ? account.username || account.id : text.notYet
+          select.append(new Option(text.automatic + ': ' + own, ''))
+          for (const user of audiobookshelf.filter((u) => u.type !== 'root')) select.append(new Option(user.username + ' (' + user.type + ')', user.id))
+          select.value = account && account.linked ? account.id : ''
+          const state = document.createElement('p')
+          state.className = 'fieldDescription'
+          state.setAttribute('role', 'status')
+          select.addEventListener('change', () => {
+            const change = select.value ? call('PUT', 'Audiobooks/accounts/' + id, { absUserId: select.value }) : call('DELETE', 'Audiobooks/accounts/' + id)
+            change.then(() => (state.textContent = text.linked)).catch((error) => (state.textContent = error.message))
+          })
+          label.append(select)
+          row.append(label, state)
+          list.append(row)
         }
       }
 
