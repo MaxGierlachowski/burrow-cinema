@@ -1,5 +1,6 @@
 // End to end check of the plugin in a real Jellyfin: installs it from a repository like an admin does, then calls it as
-// an admin and as a normal user. Radarr is a small fake that records what reaches it. Needs Docker and dotnet.
+// an admin and as a normal user. Radarr and Shelfarr are small fakes that record what reaches them, Audiobookshelf runs
+// for real (test/audiobooks.mjs). Needs Docker and dotnet.
 // Usage: node test.mjs 12.4
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -8,6 +9,7 @@ import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkData } from './test/data.mjs'
 import { checkMcp } from './test/mcp.mjs'
+import { checkAudiobooks } from './test/audiobooks.mjs'
 
 const version = process.argv[2] ?? '12.4'
 const name = `burrow-plugin-test-${version}`
@@ -174,9 +176,10 @@ try {
   ok((await call('GET', ARR, undefined, user)).data.canDelete, 'the right to delete in Jellyfin counts right away')
   ok((await api('DELETE', 'moviefile/1')).status === 200, 'now files can be deleted')
 
-  const context = { base: () => base, call, ok, docker, name, admin, user, userId: signedIn.User.Id, seen, FAKE, KEY, oldData, plugin }
+  const context = { base: () => base, call, ok, docker, name, admin, user, userId: signedIn.User.Id, seen, FAKE, KEY, oldData, plugin, HOST }
   await checkData(context)
   await checkMcp(context)
+  await checkAudiobooks(context)
 
   docker('restart', name)
   await waitForJellyfin()
