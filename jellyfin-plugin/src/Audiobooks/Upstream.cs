@@ -11,6 +11,9 @@ namespace Jellyfin.Plugin.BurrowCinema;
 public sealed record Answer(int Status, JsonNode? Body)
 {
     public bool Ok => Status is >= 200 and < 300;
+
+    /// <summary>A field of a JSON object body; null for any other body, e.g. the page of another app.</summary>
+    public JsonNode? this[string name] => Body is JsonObject fields ? fields[name] : null;
 }
 
 /// <summary>

@@ -63,8 +63,6 @@ Im Docker Netzwerk ist die Adresse meist `http://shelfarr:80`. Ein alter, global
 
 In Shelfarr stehen alle Anfragen unter diesem einen Benutzer. Wer in Jellyfin angefragt hat, merkt sich das Plugin und schreibt es zusätzlich in die Notiz der Anfrage.
 
-Shelfarr erlaubt für ein Buch nur eine laufende Hörbuch Anfrage, auch in verschiedenen Sprachen. Eine zweite Sprache lässt sich erst anfragen, wenn die erste fertig, fehlgeschlagen oder abgebrochen ist. Bis dahin meldet die App „Das Hörbuch ist schon angefragt“.
-
 ### Audiobookshelf einrichten
 
 1. In Audiobookshelf mit einem **Admin** oder dem Root Konto anmelden.

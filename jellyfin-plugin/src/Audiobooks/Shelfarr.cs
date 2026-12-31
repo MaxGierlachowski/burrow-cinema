@@ -45,7 +45,7 @@ public sealed class Shelfarr(IHttpClientFactory factory)
             throw new UserException(StatusCodes.Status400BadRequest, "Der Shelfarr Token ist ungültig");
         }
 
-        if (list.Status != StatusCodes.Status403Forbidden && list.Body?["requests"] is not JsonArray)
+        if (list.Status != StatusCodes.Status403Forbidden && list["requests"] is not JsonArray)
         {
             throw new UserException(StatusCodes.Status400BadRequest, "Unter dieser Adresse läuft kein Shelfarr");
         }
@@ -68,7 +68,7 @@ public sealed class Shelfarr(IHttpClientFactory factory)
 
     private static UserException Error(Answer answer)
     {
-        var detail = Upstream.Text(answer.Body?["errors"]?[0]) ?? string.Empty;
+        var detail = Upstream.Text((answer["errors"] as JsonArray)?.FirstOrDefault()) ?? string.Empty;
         var known = Errors.FirstOrDefault(error => detail.Contains(error.Part, StringComparison.OrdinalIgnoreCase)).Text;
         return answer.Status switch
         {

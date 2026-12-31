@@ -126,8 +126,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
       if (!id && method === 'GET') return ok(requests.filter((r) => r.mine).map(view))
       if (!id && method === 'POST') {
         if (!input.language) return fail(400, 'Bitte eine Sprache wählen')
-        const taken = requests.find((r) => r.workId === input.workId && !r.cancelled && statusOf(r) !== 'completed')
-        if (taken && taken.language !== input.language) return fail(409, 'Das Hörbuch ist schon angefragt') // Shelfarr: one per book
+        const taken = requests.find((r) => r.workId === input.workId && r.language === input.language && !r.cancelled)
         if (taken) return fail(409, taken.mine ? 'Du hast dieses Hörbuch schon angefragt' : 'Dieses Hörbuch hat schon jemand angefragt')
         const request = { ...input, id: requests.length + 1, walks: Date.now(), itemId: library.find((b) => b.title === input.title)?.id, mine: true, requestedBy: 'Max' }
         requests.push(request)

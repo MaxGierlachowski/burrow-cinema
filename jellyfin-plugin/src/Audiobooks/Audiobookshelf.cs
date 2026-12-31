@@ -111,7 +111,7 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
     public async Task<string> Test(ArrServer server, CancellationToken cancel)
     {
         var status = await Upstream.Send(factory, App, HttpMethod.Get, $"{server.Url}/status", null, null, cancel).ConfigureAwait(false);
-        if (Upstream.Text(status.Body?["app"]) != "audiobookshelf")
+        if (Upstream.Text(status["app"]) != "audiobookshelf")
         {
             throw new UserException(StatusCodes.Status400BadRequest, "Unter dieser Adresse läuft kein Audiobookshelf");
         }
@@ -122,8 +122,8 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
             throw new UserException(StatusCodes.Status400BadRequest, "Der Audiobookshelf API Key ist ungültig");
         }
 
-        return Upstream.Text(me.Body?["type"]) is "admin" or "root"
-            ? Upstream.Text(status.Body?["serverVersion"]) ?? string.Empty
+        return Upstream.Text(me["type"]) is "admin" or "root"
+            ? Upstream.Text(status["serverVersion"]) ?? string.Empty
             : throw new UserException(StatusCodes.Status400BadRequest, "Der Audiobookshelf API Key muss einem Admin gehören");
     }
 
