@@ -106,7 +106,7 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     docker('run', '-d', '--name', abs, '-p', '127.0.0.1::80', ABS_IMAGE)
     docker('cp', `${books()}/.`, `${abs}:/books`)
     const outside = () => `http://${docker('port', abs, '80').split('\n')[0]}`
-    const inside = () => `http://${docker('inspect', '-f', '{{.NetworkSettings.IPAddress}}', abs)}:80`
+    const inside = () => `http://${docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', abs)}:80`
     const absCall = async (method, path, body, token) => {
       const res = await fetch(outside() + path, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) })
       const text = await res.text()
