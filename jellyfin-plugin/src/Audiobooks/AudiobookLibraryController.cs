@@ -282,7 +282,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
     /// <summary>A book with audio the user may see, or 404 (also for podcasts and ebooks).</summary>
     private async Task<JsonNode> Book(string id, CancellationToken cancel)
     {
-        if (!IsId(id))
+        if (!Audiobookshelf.IsId(id))
         {
             throw new UserException(StatusCodes.Status404NotFound, "Hörbuch nicht gefunden");
         }
@@ -339,8 +339,6 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
     private static double Check(double value, double max) =>
         double.IsFinite(value) && value >= 0 && value <= max ? value : throw new UserException(StatusCodes.Status400BadRequest, "Ungültige Anfrage");
 
-    /// <summary>Audiobookshelf's ids are UUIDs, older ones li_ and letters.</summary>
-    private static bool IsId(string id) => id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>The Jellyfin device as Audiobookshelf sees it, so each device has its own session.</summary>
     private string Device()

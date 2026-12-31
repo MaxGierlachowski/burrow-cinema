@@ -70,19 +70,31 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         return (answer?["libraries"] as JsonArray ?? []).OfType<JsonNode>().Where(library => Upstream.Text(library["mediaType"]) == "book").ToList();
     }
 
-    /// <summary>Books with audio that match the text, from all book libraries of the user.</summary>
+    /// <summary>
+    /// Books with audio that match the text, from all book libraries of the user. Audiobookshelf matches books by title
+    /// only and authors separately, so the books of the first few matching authors are added.
+    /// </summary>
     public async Task<List<JsonNode>> Search(Person me, string text, int limit, CancellationToken cancel)
     {
         var found = new List<JsonNode>();
         foreach (var library in await BookLibraries(me, cancel).ConfigureAwait(false))
         {
-            var path = $"libraries/{Upstream.Text(library["id"])}/search?q={Uri.EscapeDataString(text)}&limit={limit}";
+            var libraryId = Upstream.Text(library["id"]);
+            var path = $"libraries/{libraryId}/search?q={Uri.EscapeDataString(text)}&limit={limit}";
             var answer = await Call(me, HttpMethod.Get, path, null, cancel).ConfigureAwait(false);
-            found.AddRange((answer?["book"] as JsonArray ?? []).Select(match => match?["libraryItem"]).OfType<JsonNode>().Where(HasAudio));
+            found.AddRange((answer?["book"] as JsonArray ?? []).Select(match => match?["libraryItem"]).OfType<JsonNode>());
+            foreach (var author in (answer?["authors"] as JsonArray ?? []).Select(a => Upstream.Text(a?["id"])).Where(IsId).Take(3))
+            {
+                var books = await Call(me, HttpMethod.Get, $"authors/{author}?include=items&library={libraryId}", null, cancel).ConfigureAwait(false);
+                found.AddRange((books?["libraryItems"] as JsonArray ?? []).OfType<JsonNode>());
+            }
         }
 
-        return found;
+        return found.Where(HasAudio).DistinctBy(item => Upstream.Text(item["id"])).Take(limit).ToList();
     }
+
+    /// <summary>Audiobookshelf's ids are UUIDs, older ones li_ or aut_ and letters.</summary>
+    public static bool IsId(string? id) => id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>Books that are only an ebook have no audio files.</summary>
     public static bool HasAudio(JsonNode item)
