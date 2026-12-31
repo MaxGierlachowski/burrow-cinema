@@ -173,7 +173,8 @@ module.exports = function createAudiobooks({ sendFile, media }) {
         const currentTime = progress[id]?.isFinished ? 0 : (progress[id]?.currentTime ?? 0)
         return ok({
           id: playback, itemId: id, currentTime, duration, chapters: item.chapters,
-          tracks: tracks.map((_, index) => ({ index, startOffset: index * TRACK_SECONDS, duration: TRACK_SECONDS, mimeType: 'audio/wav', url: `${BASE}/stream/${playback}/${index}` })),
+          // Audiobookshelf counts tracks from 1.
+          tracks: tracks.map((_, i) => ({ index: i + 1, startOffset: i * TRACK_SECONDS, duration: TRACK_SECONDS, mimeType: 'audio/wav', url: `${BASE}/stream/${playback}/${i + 1}` })),
         })
       }
     }
@@ -191,7 +192,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
   function open(req, res, path) {
     const stream = /^stream\/([\w-]+)\/(\d+)$/.exec(path)
     if (stream) {
-      const track = playbacks[stream[1]] && tracks[Number(stream[2])]
+      const track = playbacks[stream[1]] && tracks[Number(stream[2]) - 1]
       if (!track) return res.writeHead(404).end()
       return sendBuffer(req, res, track, 'audio/wav')
     }

@@ -40,7 +40,7 @@ function books() {
   const add = (author, title, language, tracks) => {
     const folder = join(dir, author, title)
     mkdirSync(folder, { recursive: true })
-    tracks.forEach((hz, i) => writeFileSync(join(folder, `${String(i + 1).padStart(2, '0')} - Teil ${i + 1}.wav`), tone(8, hz)))
+    tracks.forEach((hz, i) => writeFileSync(join(folder, `${String(i + 1).padStart(2, '0')} - Teil ${i + 1}.wav`), tone(20, hz)))
     writeFileSync(join(folder, 'cover.png'), PNG)
     writeFileSync(join(folder, 'metadata.json'), JSON.stringify({ title, authors: [author], narrators: ['Erfundene Stimme'], language, description: 'Gemeinfrei.', tags: [], chapters: [], series: [], genres: [] }))
   }
@@ -199,7 +199,7 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     const kafka = (await api('GET', 'Audiobooks/items/search?q=kafka')).data[0]
     ok(kafka?.title === 'Die Verwandlung' && kafka.language === 'de', 'search in the library')
     const detail = await api('GET', `Audiobooks/items/${kafka.id}`)
-    ok(detail.data.authors[0] === 'Franz Kafka' && detail.data.narrators[0] === 'Erfundene Stimme' && detail.data.duration > 20, `details (${detail.text.slice(0, 160)})`)
+    ok(detail.data.authors[0] === 'Franz Kafka' && detail.data.narrators[0] === 'Erfundene Stimme' && detail.data.duration > 50, `details (${detail.text.slice(0, 160)})`)
     ok((await api('GET', 'Audiobooks/items/..%2F..%2Fapi%2Fusers')).status >= 400 && (await api('GET', 'Audiobooks/items/a%20b')).status >= 400, 'ids are checked')
     const cover = await fetch(`${base()}${kafka.cover}`)
     ok(cover.status === 200 && cover.headers.get('content-type').startsWith('image/'), `the cover loads without a login (${cover.status})`)
@@ -219,11 +219,11 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     const range = await fetch(`${base()}${tracks[1].url}`, { headers: { Range: 'bytes=0-99' } })
     ok(range.status === 206 && range.headers.get('content-range')?.startsWith('bytes 0-99/') && (await range.arrayBuffer()).byteLength === 100, `a range of a track (${range.status} ${range.headers.get('content-range')})`)
     ok((await fetch(`${base()}${tracks[0].url.replace(/stream\/[^/]+/, 'stream/guessed')}`)).status === 404, 'a guessed playback id streams nothing')
-    ok((await fetch(`${base()}${tracks[0].url.replace(/\/0$/, '/7')}`)).status >= 400, 'nor a track that does not exist')
+    ok((await fetch(`${base()}${tracks[0].url.replace(/\/\d+$/, '/7')}`)).status >= 400, 'nor a track that does not exist')
     ok((await api('POST', `Audiobooks/sessions/${play.data.id}/sync`, { currentTime: 12, timeListened: 5 })).status === 204, 'the position is synced')
     const theirs = await api('POST', `Audiobooks/items/${kafka.id}/play`, undefined, admin)
     ok(theirs.data.currentTime === 0, 'another user starts at the beginning')
-    ok((await api('POST', `Audiobooks/sessions/${theirs.data.id}/sync`, { currentTime: 3, timeListened: 3 })).status === 204, 'and syncs their own')
+    ok((await api('POST', `Audiobooks/sessions/${theirs.data.id}/sync`, { currentTime: 3, timeListened: 3 }, admin)).status === 204, 'and syncs their own')
     ok((await api('POST', `Audiobooks/sessions/${theirs.data.id}/sync`, { currentTime: 9, timeListened: 1 })).status === 404, 'nobody uses a foreign playback')
 
     docker('restart', abs)

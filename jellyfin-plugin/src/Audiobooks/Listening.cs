@@ -7,7 +7,7 @@ namespace Jellyfin.Plugin.BurrowCinema;
 /// One playback: the id the app streams with, the user and book it belongs to and the Audiobookshelf session behind it.
 /// The session can change when Audiobookshelf lost it; the id stays.
 /// </summary>
-public sealed class Playback(string id, Person user, string itemId, string device, string absSessionId)
+public sealed class Playback(string id, Person user, string itemId, string device, string absSessionId, IReadOnlySet<int> tracks)
 {
     public string Id { get; } = id;
 
@@ -19,6 +19,9 @@ public sealed class Playback(string id, Person user, string itemId, string devic
     public string Device { get; } = device;
 
     public string AbsSessionId { get; set; } = absSessionId;
+
+    /// <summary>The track numbers of the book, as Audiobookshelf counts them.</summary>
+    public IReadOnlySet<int> Tracks { get; } = tracks;
 
     public DateTimeOffset LastUsed { get; set; } = DateTimeOffset.UtcNow;
 }
@@ -34,14 +37,14 @@ public sealed class Listening
 
     private readonly ConcurrentDictionary<string, Playback> open = new(StringComparer.Ordinal);
 
-    public Playback Start(Person user, string itemId, string device, string absSessionId)
+    public Playback Start(Person user, string itemId, string device, string absSessionId, IReadOnlySet<int> tracks)
     {
         foreach (var old in open.Values.Where(s => s.User.Id == user.Id && s.Device == device))
         {
             open.TryRemove(old.Id, out _); // Audiobookshelf also ends the older session of this device
         }
 
-        var session = new Playback(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'), user, itemId, device, absSessionId);
+        var session = new Playback(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'), user, itemId, device, absSessionId, tracks);
         open[session.Id] = session;
         return session;
     }

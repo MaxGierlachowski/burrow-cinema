@@ -148,20 +148,21 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         await Book(id, cancel).ConfigureAwait(false);
         var device = Device();
         var session = await Open(Me, id, device, cancel).ConfigureAwait(false);
-        var playback = listening.Start(Me, id, device, Upstream.Text(session["id"])!);
+        var tracks = (session["audioTracks"] as JsonArray ?? []).OfType<JsonNode>().ToList();
+        var playback = listening.Start(Me, id, device, Upstream.Text(session["id"])!, tracks.Select(track => (int)(Upstream.Number(track["index"]) ?? -1)).ToHashSet());
         return Json(new JsonObject
         {
             ["id"] = playback.Id,
             ["itemId"] = id,
             ["currentTime"] = Upstream.Number(session["currentTime"]) ?? 0,
             ["duration"] = Upstream.Number(session["duration"]) ?? 0,
-            ["tracks"] = new JsonArray([.. (session["audioTracks"] as JsonArray ?? []).Select(track => new JsonObject
+            ["tracks"] = new JsonArray([.. tracks.Select(track => new JsonObject
             {
-                ["index"] = Upstream.Number(track?["index"]),
-                ["startOffset"] = Upstream.Number(track?["startOffset"]),
-                ["duration"] = Upstream.Number(track?["duration"]),
-                ["mimeType"] = Upstream.Text(track?["mimeType"]),
-                ["url"] = $"{Base}/stream/{playback.Id}/{Upstream.Number(track?["index"])}",
+                ["index"] = Upstream.Number(track["index"]),
+                ["startOffset"] = Upstream.Number(track["startOffset"]),
+                ["duration"] = Upstream.Number(track["duration"]),
+                ["mimeType"] = Upstream.Text(track["mimeType"]),
+                ["url"] = $"{Base}/stream/{playback.Id}/{Upstream.Number(track["index"])}",
             })]),
             ["chapters"] = Chapters(session["chapters"]),
         });
@@ -182,7 +183,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
     [AcceptVerbs("GET", "HEAD", Route = "stream/{id}/{index:int:range(0,9999)}")]
     public async Task<ActionResult> Stream(string id, int index, CancellationToken cancel)
     {
-        if (listening.Find(id) is not { } playback)
+        if (listening.Find(id) is not { } playback || !playback.Tracks.Contains(index))
         {
             return NotFound();
         }
@@ -338,7 +339,6 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
 
     private static double Check(double value, double max) =>
         double.IsFinite(value) && value >= 0 && value <= max ? value : throw new UserException(StatusCodes.Status400BadRequest, "Ungültige Anfrage");
-
 
     /// <summary>The Jellyfin device as Audiobookshelf sees it, so each device has its own session.</summary>
     private string Device()
