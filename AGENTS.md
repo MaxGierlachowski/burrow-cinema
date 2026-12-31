@@ -34,7 +34,7 @@ Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, U
 | `app/` | Expo app: Android phone + Android TV (one APK), iPhone (`EXPO_TV=0`), Apple TV (default Apple build) |
 | `app/modules/` | local native modules: `apple-player` (Apple's player + AetherEngine, Apple TV and iPhone), `apple-tv-tabs`, `tv-artwork`, `top-shelf`, `mpv-player` (Android) |
 | `app/plugins/` | config plugins: `withAppleTv.js` (Top Shelf, App Group, tvOS floor, `EXPO_TV=1` for the bundle), `withPlayerEngine.js` (embeds AetherEngine's FFmpeg) |
-| `jellyfin-plugin/` | Jellyfin plugin (C#): the backend of the app: Radarr/Sonarr/TMDB keys and proxy, draws, shared folders, swipe answers, MCP for Claude. A new Radarr/Sonarr call in `shared/` also needs a rule in `ArrRules.cs`; a new version needs a higher `<Release>` in the csproj |
+| `jellyfin-plugin/` | Jellyfin plugin (C#): the backend of the app: Radarr/Sonarr/TMDB keys and proxy, draws, shared folders, swipe answers, MCP for Claude, audiobooks (`src/Audiobooks/`: Shelfarr requests, Audiobookshelf library and playback with one Audiobookshelf account per Jellyfin user; client `shared/audiobooks.ts`, mock `.github/scripts/mock-audiobooks.cjs`). A new Radarr/Sonarr call in `shared/` also needs a rule in `ArrRules.cs`; a new version needs a higher `<Release>` in the csproj |
 | `src/`, `server/` | web client; Node server (support chat, crash logs; draws, folders, TMDB and MCP only for apps from before the plugin and for its import) |
 | `.github/scripts/` | mock Jellyfin, test media, Android smoke (`smoke.sh`, `drive*.py`), Apple TV smoke (`smoke_tvos.sh`, UI tests in `.github/tvos-uitests`), iPhone device UI tests (`.github/ios-uitests`) |
 
@@ -44,7 +44,7 @@ Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, U
 | types | `cd app && npx tsc --noEmit`; web `npx tsc -b` |
 | lint | `cd app && npx expo lint` (14 pre-existing errors are the baseline); web `npm run lint` |
 | bundles | `npm run build` (web); `cd app && npx expo export --platform android` |
-| Jellyfin plugin | `node jellyfin-plugin/test.mjs 12.4` and `10.11.11` (Docker, real Jellyfin; CI `jellyfin-plugin.yml`) |
+| Jellyfin plugin | `node jellyfin-plugin/test.mjs 12.4` and `10.11.11` (Docker, real Jellyfin and Audiobookshelf; CI `jellyfin-plugin.yml`) |
 | Android | CI `android-smoke.yml` (phone + TV emulator) |
 | Apple TV | local only: `smoke_tvos.sh` (~30 min, simulator; no GitHub job for it, hosted Xcode 27 runners too scarce); TestFlight upload: `ios.yml` (tags, or by hand with `platform`) |
 | iPhone | `EXPO_TV=0 npx expo prebuild --platform ios` + `pod install` + an unsigned `xcodebuild` (action `ios-build` of app-kit, mode `check`) (branch of #1); player on a device: `.github/ios-uitests` (`PhoneUITests`, titles via `TEST_RUNNER_*`) |

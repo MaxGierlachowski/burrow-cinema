@@ -4,6 +4,7 @@ Das Plugin macht Jellyfin zum Server von Burrow Cinema. Ein eigener Server daneb
 
 * **Radarr, Sonarr und TMDB:** Der Admin trägt sie einmal in Jellyfin ein. Danach können alle Benutzer dieses Jellyfin Servers entdecken, suchen und anfragen, ohne selbst etwas einzurichten. Die Zugänge verlassen den Server nicht.
 * **Auslosungen, geteilte Ordner und Swipe Antworten** liegen auf dem Jellyfin Server.
+* **Hörbücher:** Anfragen über [Shelfarr](https://github.com/pedro-revez-silva/shelfarr), Bibliothek und Wiedergabe über [Audiobookshelf](https://www.audiobookshelf.org). Jeder Jellyfin Benutzer hört mit seinem eigenen Fortschritt.
 * **Claude** lässt sich direkt mit Jellyfin verbinden (MCP).
 
 ## Installieren
@@ -18,7 +19,8 @@ Voraussetzung ist Jellyfin 10.11 oder 12 und ein Admin Konto.
 4. Unter **Dashboard**, **Plugins**, **Burrow Cinema** die Einstellungen öffnen und Radarr, Sonarr und TMDB eintragen, jeweils mit **Testen und speichern**:
    * Radarr und Sonarr: Adresse und API Key. Den Key findet man dort unter **Settings, General, Security**.
    * TMDB, für die Seite Entdecken: API Key oder API Lesezugriffstoken. Beides gibt es kostenlos auf [themoviedb.org](https://www.themoviedb.org/settings/api) in den Einstellungen des Kontos unter **API**.
-5. Steht überall „Verbunden“, ist alles fertig. Was fehlt, blendet die App einfach aus.
+5. Für Hörbücher zusätzlich Shelfarr und Audiobookshelf eintragen, siehe [Hörbücher](#hörbücher).
+6. Steht überall „Verbunden“, ist alles fertig. Was fehlt, blendet die App einfach aus.
 
 Die Adresse von Radarr und Sonarr muss **vom Jellyfin Server aus** erreichbar sein, nicht vom Handy. Läuft alles in Docker im selben Netzwerk, reicht der Containername, zum Beispiel `http://radarr:7878` und `http://sonarr:8989`. `localhost` meint in Docker den Jellyfin Container selbst und passt dann nicht.
 
@@ -26,7 +28,7 @@ Eintragen geht nur hier in Jellyfin. In Burrow Cinema gibt es dafür keine Felde
 
 ### Aktualisieren
 
-Jellyfin installiert neue Versionen selbst, wenn das für Plugins eingeschaltet ist, sonst unter **Dashboard**, **Plugins**. Danach Jellyfin neu starten. Auslosungen und geteilte Ordner brauchen mindestens Version 1.1.
+Jellyfin installiert neue Versionen selbst, wenn das für Plugins eingeschaltet ist, sonst unter **Dashboard**, **Plugins**. Danach Jellyfin neu starten. Auslosungen und geteilte Ordner brauchen mindestens Version 1.1, Hörbücher Version 1.2.
 
 ## Benutzen
 
@@ -47,6 +49,44 @@ Früher lagen Auslosungen, geteilte Ordner, Swipe Antworten und die Claude Anbin
 2. Plugin einrichten. Beim nächsten Start löscht die App die alten Keys aus dem Jellyfin Profil und vom Gerät, für jeden Dienst, den das Plugin übernimmt.
 3. Haben alle Benutzer die App einmal geöffnet, die API Keys in Radarr und Sonarr neu erzeugen und die neuen im Plugin eintragen. Die alten lagen auf den Geräten.
 
+## Hörbücher
+
+Shelfarr sucht und lädt Hörbücher, Audiobookshelf verwaltet die Bibliothek und merkt sich, wo jemand beim Hören ist. Burrow Cinema spricht mit keinem der beiden direkt, alles läuft über das Plugin.
+
+### Shelfarr einrichten
+
+1. In Shelfarr mit dem Benutzer anmelden, über den die Anfragen laufen sollen, zum Beispiel einem eigenen Benutzer `burrow`.
+2. Unter **Profil**, **API Tokens** einen Token mit den Rechten `search:read`, `requests:read` und `requests:write` anlegen und kopieren. Shelfarr zeigt ihn nur einmal.
+3. In den Plugin Einstellungen unter **Shelfarr** die Adresse und den Token eintragen und **Testen und speichern**. Der Test prüft auch jedes der drei Rechte.
+
+Im Docker Netzwerk ist die Adresse meist `http://shelfarr:80`. Ein alter, globaler Token aus der Konfiguration von Shelfarr reicht nicht, er gehört zu keinem Benutzer und darf deshalb nichts anfragen.
+
+In Shelfarr stehen alle Anfragen unter diesem einen Benutzer. Wer in Jellyfin angefragt hat, merkt sich das Plugin und schreibt es zusätzlich in die Notiz der Anfrage.
+
+### Audiobookshelf einrichten
+
+1. In Audiobookshelf mit einem **Admin** oder dem Root Konto anmelden.
+2. Unter **Einstellungen**, **API Keys** einen neuen Key für dieses Konto anlegen, ohne Ablaufdatum, und kopieren.
+3. In den Plugin Einstellungen unter **Audiobookshelf** die Adresse und den Key eintragen und **Testen und speichern**.
+
+Das Plugin braucht den Admin Key nur, um Konten anzulegen und ihnen Keys zu geben. Alles andere, auch das Hören, läuft mit dem Konto des jeweiligen Benutzers.
+
+Gezeigt werden nur Bibliotheken für Bücher und darin nur Bücher mit Audio. Podcasts und reine E Books blendet das Plugin aus.
+
+### Konten in Audiobookshelf
+
+* Beim ersten Hören legt das Plugin für jeden Jellyfin Benutzer ein eigenes Konto an: Typ Benutzer, Zugriff auf alle Bibliotheken, ohne Hochladen, Ändern, Löschen und Herunterladen, mit zufälligem Passwort. Der Key dazu liegt in `burrowcinema.db`.
+* Gibt es in Audiobookshelf schon ein Konto mit demselben Namen, nimmt das Plugin es **nicht**, sondern legt eines mit dem Namen `name-burrow` an. Sonst könnte jemand mit einem passend benannten Konto fremden Fortschritt lesen.
+* Hat jemand schon ein Konto mit Fortschritt, verknüpft es der Admin in den Plugin Einstellungen unter **Audiobookshelf Konten**. Das Root Konto lässt sich nicht verknüpfen. Ein Wechsel löscht nichts, das bisherige Konto bleibt in Audiobookshelf erhalten. Nur der Key, den das Plugin dafür hatte, wird abgeschaltet.
+* Wer zusätzlich eine Audiobookshelf App benutzen will, braucht ein Passwort: Das setzt ein Admin in Audiobookshelf unter **Einstellungen**, **Benutzer** beim jeweiligen Konto. Der Fortschritt ist dann in beiden Apps derselbe.
+* Wurde ein Key in Audiobookshelf gelöscht, holt das Plugin beim nächsten Aufruf einen neuen. Wurde ein automatisch angelegtes Konto gelöscht, legt es ein neues an. Fehlt ein verknüpftes Konto, meldet die App einen Fehler, bis der Admin neu verknüpft. Ein anderes Konto nimmt das Plugin nie stillschweigend.
+
+### Wiedergabe
+
+* Burrow Cinema spielt die Dateien direkt ab, ohne Umwandlung. Gängige Formate wie MP3, M4B, M4A, AAC, FLAC, Opus und WAV laufen auf allen Geräten. Was ein Gerät nicht abspielen kann, meldet die App, die Datei muss dann in Audiobookshelf umgewandelt werden (beim Buch unter **Bearbeiten**, **Werkzeuge**).
+* Die Tonspuren kommen über das Plugin mit einer zufälligen Wiedergabe ID in der Adresse, weil ein Audio Element im Browser keine Anmeldung mitschicken kann. Die ID gilt nur für diesen Benutzer, dieses Gerät und dieses Buch, endet mit der Wiedergabe oder nach sechs Stunden ohne Aufruf und ist kein Login.
+* Startet Audiobookshelf neu, öffnet das Plugin die Wiedergabe von selbst wieder. Der Fortschritt geht dabei nicht verloren.
+
 ## Claude verbinden
 
 In Claude unter **Einstellungen**, **Connectors** einen eigenen Connector mit der Adresse `https://<jellyfin-adresse>/BurrowCinema/mcp` hinzufügen. Sie steht auch in den Plugin Einstellungen und in Burrow Cinema unter **Einstellungen**. Claude öffnet eine Anmeldeseite, dort meldet sich jeder mit seinem Jellyfin Konto an.
@@ -66,7 +106,10 @@ In Claude unter **Einstellungen**, **Connectors** einen eigenen Connector mit de
 | Auslosung beenden oder löschen | wer sie angelegt hat |
 | Geteilten Ordner sehen und Titel ändern | alle Mitglieder des Ordners |
 | Swipe Antworten und Geschmack sehen und ändern | nur der Benutzer selbst |
-| Zugänge eintragen oder trennen, alte Daten übernehmen | Jellyfin Admins |
+| Hörbücher suchen, in einer Sprache anfragen, eigene Anfragen sehen, abbrechen und ein Release wählen | alle angemeldeten Benutzer |
+| Fremde Hörbuch Anfragen sehen oder abbrechen | Jellyfin Admins; andere sehen bei der Suche nur, dass es eine Anfrage in welcher Sprache gibt |
+| Hörbücher hören, Fortschritt und „Gehört“ setzen | alle angemeldeten Benutzer, jeder mit seinem eigenen Konto in Audiobookshelf |
+| Zugänge eintragen oder trennen, Audiobookshelf Konten verknüpfen, alte Daten übernehmen | Jellyfin Admins |
 
 Das Recht zum Löschen steht in Jellyfin unter **Dashboard**, **Benutzer** beim jeweiligen Konto. Ein Recht nur für einzelne Bibliotheken zählt nicht, weil Radarr und Sonarr die Bibliotheken von Jellyfin nicht kennen. Änderungen gelten sofort, die App zeigt den Knopf „Dateien“ nach dem nächsten Start an.
 
@@ -75,7 +118,8 @@ Radarr und Sonarr wissen nicht, welcher Benutzer etwas angefragt hat. Einen lauf
 ## Wie es funktioniert
 
 ```
-Burrow Cinema  ──Jellyfin Anmeldung──▶  Jellyfin mit Plugin  ──API Key──▶  Radarr, Sonarr, TMDB
+Burrow Cinema  ──Jellyfin Anmeldung──▶  Jellyfin mit Plugin  ──API Key──▶  Radarr, Sonarr, TMDB, Shelfarr
+                                                          ──Key je Benutzer──▶  Audiobookshelf
 ```
 
 * Die App ruft `/BurrowCinema/Arr/radarr/api/…` auf dem Jellyfin Server auf, mit der normalen Anmeldung des Benutzers. Das Plugin setzt den API Key ein und leitet weiter. Jede Jellyfin Instanz ist für sich eingerichtet, ein eigener Server von Burrow Cinema ist nicht nötig.
@@ -98,6 +142,12 @@ Burrow Cinema  ──Jellyfin Anmeldung──▶  Jellyfin mit Plugin  ──API
 | `Der alte Server antwortet mit 404` | Der alte Server ist noch nicht aktualisiert |
 | Claude findet die Anmeldung nicht | Jellyfin ist nicht über https aus dem Internet erreichbar, oder der Proxy gibt `X-Forwarded-Proto` nicht weiter |
 | Suche nach Versionen bricht nach etwa einer Minute ab | Der Reverse Proxy vor Jellyfin wartet zu kurz, sein Zeitlimit auf 3 Minuten erhöhen |
+| `Dem Shelfarr Token fehlt das Recht …` | In Shelfarr einen Token mit allen drei Rechten anlegen |
+| `Der Shelfarr Token gehört zu keinem Benutzer` | Den Token im Profil eines Benutzers anlegen, nicht den globalen aus der Konfiguration nehmen |
+| `Der Audiobookshelf API Key muss einem Admin gehören` | Den Key mit einem Admin oder dem Root Konto anlegen |
+| `Unter dieser Adresse läuft kein Audiobookshelf` (oder Shelfarr) | Adresse falsch oder vertauscht |
+| `Dein Audiobookshelf Konto gibt es nicht mehr` | Ein verknüpftes Konto wurde gelöscht. Unter **Audiobookshelf Konten** neu verknüpfen oder auf automatisch stellen |
+| Hörbuch spielt nicht | Das Format läuft auf dem Gerät nicht, in Audiobookshelf nach M4B umwandeln |
 | Plugin nach einem großen Jellyfin Update deaktiviert | Im Plugin Katalog die neue Version installieren und Jellyfin neu starten |
 
 ## Entwickeln
