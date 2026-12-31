@@ -31,7 +31,8 @@ export type Audiobook = {
   progress: Progress | null
 }
 
-export type AudiobookDetail = Audiobook & {
+/** series is the full list here, with the position in each. */
+export type AudiobookDetail = Omit<Audiobook, 'series'> & {
   description?: string
   authors: string[]
   narrators: string[]

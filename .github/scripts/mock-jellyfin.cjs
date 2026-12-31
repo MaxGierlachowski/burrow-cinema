@@ -5,6 +5,7 @@ const fs = require('fs')
 const http = require('http')
 const path = require('path')
 const createPluginData = require('./mock-plugin.cjs')
+const createAudiobooks = require('./mock-audiobooks.cjs')
 
 const MEDIA = process.env.MEDIA_DIR || '/tmp/bc-media'
 const TICKS = 10_000_000
@@ -278,11 +279,19 @@ function files(res, api, q, m, list, deleted) {
 // The Burrow Cinema plugin (jellyfin-plugin/) with MOCK_PLUGIN=1: the same Radarr, Sonarr and TMDB, reached through
 // Jellyfin with the user's login, and what the plugin stores. Without it the app uses the keys in the user's profile.
 const pluginData = createPluginData(movies)
+const audiobooks = createAudiobooks({ sendFile, media: MEDIA })
 function plugin(req, res, p, q, m, body) {
   if (!process.env.MOCK_PLUGIN) return notFound(res)
-  if (!/Token="[^"]+"/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
   const path = p.replace('/BurrowCinema/', '')
-  if (path === 'Arr') return json(res, { radarr: { url: null }, sonarr: { url: null }, tmdb: true, isAdmin: false, canDelete: true })
+  if (path.startsWith('Audiobooks/') && audiobooks.open(req, res, path.slice(11)) !== false) return
+  if (!/Token="[^"]+"/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
+  if (path === 'Arr') return json(res, { radarr: { url: null }, sonarr: { url: null }, tmdb: true, shelfarr: { url: null }, audiobookshelf: { url: null }, isAdmin: false, canDelete: true })
+  if (path.startsWith('Audiobooks/')) {
+    const answer = audiobooks.answer(m, path.slice(11), body, q)
+    if (!answer) return notFound(res)
+    report.pluginDataCalls.push(`${m} ${path}`)
+    return answer.body ? json(res, answer.body, answer.status) : noContent(res)
+  }
   if (path.startsWith('tmdb/')) return tmdb(res, `/tmdb/3/${path.slice(5)}`, { ...q, api_key: 'test' })
   const [, kind, rest] = /^Arr\/(radarr|sonarr)\/api(\/.*)$/.exec(path) ?? []
   if (kind) {
