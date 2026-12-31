@@ -94,7 +94,7 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
 
     await waitFor('Shelfarr', async () => (await fetch(`http://${port(shelfarr, '127.0.0.1')}/up`)).ok, shelfarr)
     const [full, readOnly, noUser] = rails(`
-      user = User.create!(username: "burrow", name: "Burrow", password: "burrow-test-password")
+      user = User.create!(username: "burrow", name: "Burrow", password: "Burrow-Test-Password-1")
       scopes = %w[search:read requests:read requests:write]
       puts [APIToken.issue!(name: "full", user: user, scopes: scopes).last,
         APIToken.issue!(name: "read", user: user, scopes: %w[search:read requests:read]).last,
