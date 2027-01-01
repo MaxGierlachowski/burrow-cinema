@@ -183,6 +183,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
     /// <summary>
     /// Deletes a book and its files for everybody, for users who may delete media in Jellyfin. Playbacks of it end, and
     /// requests stop pointing to it. The admin's key does it, the users' own Audiobookshelf accounts may not delete.
+    /// filesLeft: the entry is gone, but Audiobookshelf could not remove every file; a later scan brings the book back.
     /// </summary>
     [HttpDelete("items/{id}")]
     public async Task<ActionResult> Delete(string id, CancellationToken cancel)
@@ -194,10 +195,10 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
 
         await Book(id, cancel, withoutAudio: true).ConfigureAwait(false);
         listening.EndItem(id);
-        await abs.Remove(id, cancel).ConfigureAwait(false);
+        var left = await abs.Remove(id, cancel).ConfigureAwait(false);
         requests.ClearItem(id);
-        logger.LogInformation("Deleted an audiobook and its files on request of a user");
-        return NoContent();
+        logger.LogInformation("Deleted an audiobook on request of a user; files left: {Left}", left);
+        return left ? Json(new { filesLeft = true }) : NoContent();
     }
 
     /// <summary>Saves the position every few seconds. A session Audiobookshelf lost (restart, long pause) is opened again.</summary>

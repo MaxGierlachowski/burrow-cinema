@@ -26,7 +26,11 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
     /// <summary>Shelfarr's states in which a request is over without a book.</summary>
     private static readonly string[] Ended = ["failed", "not_found"];
 
-    /// <summary>Books to request. Each says whether it is already requested or in the library.</summary>
+    /// <summary>
+    /// Books to request. Each says whether it is already requested or in the library, and what helps to tell equal titles
+    /// apart: author, year, series, publishers of editions, where the entry comes from. Hits that fit the words and have
+    /// an author and a cover come first; entries with the same title, author and year are one hit (the first one's work).
+    /// </summary>
     [HttpGet("search")]
     public async Task<ActionResult> Search(string? q, int limit = 20, CancellationToken cancel = default)
     {
@@ -38,29 +42,141 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
 
         var found = await shelfarr.Call(HttpMethod.Get, $"search?q={Uri.EscapeDataString(text)}&limit={Math.Clamp(limit, 1, 20)}", null, cancel).ConfigureAwait(false);
         var library = await Library(text, cancel).ConfigureAwait(false);
-        var results = (found?["results"] as JsonArray ?? []).OfType<JsonNode>()
+        var words = Matching.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var hits = (found?["results"] as JsonArray ?? []).OfType<JsonNode>()
             .Where(result => result["available_book_types"] is not JsonArray types || types.Any(type => Upstream.Text(type) == "audiobook"))
-            .Select(result =>
-            {
-                var (workId, title, author) = (Upstream.Text(result["work_id"]) ?? string.Empty, Upstream.Text(result["title"]) ?? string.Empty, Upstream.Text(result["author"]));
-                return new JsonObject
-                {
-                    ["workId"] = workId,
-                    ["title"] = title,
-                    ["author"] = author,
-                    ["year"] = result["year"]?.DeepClone(),
-                    ["cover"] = Upstream.Text(result["cover_url"]),
-                    ["series"] = Upstream.Text(result["series_name"]),
-                    ["seriesPosition"] = result["series_position"]?.ToString(),
-                    ["requests"] = new JsonArray([.. requests.ForWork(workId).Where(r => !r.Cancelled).Select(r => new JsonObject
-                    {
-                        ["id"] = r.UserId == Me.Id ? r.Id : null, ["language"] = r.Language, ["mine"] = r.UserId == Me.Id,
-                    })]),
-                    ["inLibrary"] = new JsonArray([.. Matching.Same(library, title, author).Select(c => new JsonObject { ["id"] = c.Id, ["language"] = Matching.LanguageCode(c.Language) })]),
-                };
-            });
-        return Json(results);
+            .Select((result, index) => (Result: result, Index: index))
+            .OrderByDescending(hit => Fit(hit.Result, words))
+            .ThenBy(hit => hit.Index)
+            .GroupBy(hit => Twin(hit.Result) ?? $"#{hit.Index}")
+            .Select(group => View(group.First().Result, group.Count() - 1, library));
+        return Json(hits);
     }
+
+    /// <summary>
+    /// Known audiobook recordings of a work, from Audiobookshelf's own metadata search (Audible of the language). Only
+    /// recordings with the same title and author count; nothing rather than something wrong. Without Audiobookshelf, a
+    /// language without an Audible shop or an answer within a few seconds, the list is empty.
+    /// </summary>
+    [HttpGet("editions")]
+    public async Task<ActionResult> Editions(string? title, string? author, string? language, CancellationToken cancel)
+    {
+        (title, author) = (title?.Trim() ?? string.Empty, author?.Trim() ?? string.Empty);
+        if (title.Length is 0 or > 300 || author.Length is 0 or > 300 || !Audiobookshelf.IsSetUp || language is null || !Shops.TryGetValue(language, out var shop))
+        {
+            return Json(Array.Empty<object>());
+        }
+
+        var key = $"{shop}\n{Matching.Normalize(title)}\n{Matching.Normalize(author)}";
+        if (!Known.TryGetValue(key, out var known) || DateTimeOffset.UtcNow - known.At > TimeSpan.FromHours(12))
+        {
+            using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            soon.CancelAfter(TimeSpan.FromSeconds(8));
+            JsonArray? answer;
+            try
+            {
+                var path = $"search/books?provider={shop}&title={Uri.EscapeDataString(title)}&author={Uri.EscapeDataString(author)}";
+                answer = await abs.Call(Me, HttpMethod.Get, path, null, soon.Token).ConfigureAwait(false) as JsonArray;
+            }
+            catch (Exception e) when (e is UserException || (e is OperationCanceledException && !cancel.IsCancellationRequested))
+            {
+                return Json(Array.Empty<object>()); // not cached: next time it may answer
+            }
+
+            var recordings = new JsonArray([.. (answer ?? []).OfType<JsonNode>()
+                .Where(r => Matching.SameTitle(Upstream.Text(r["title"]) ?? string.Empty, title) && Matching.SameAuthor(Upstream.Text(r["author"]), author))
+                .Where(r => Matching.LanguageCode(Upstream.Text(r["language"])) is not { } code || Matching.SameLanguage(code, language))
+                .Take(5)
+                .Select(Recording)]);
+            if (Known.Count > 200)
+            {
+                Known.Clear();
+            }
+
+            known = Known[key] = (DateTimeOffset.UtcNow, recordings);
+        }
+
+        return Json(known.Recordings);
+    }
+
+    /// <summary>Audible's shops by language, as Audiobookshelf names them as providers.</summary>
+    private static readonly Dictionary<string, string> Shops = new()
+    {
+        ["de"] = "audible.de", ["en"] = "audible", ["fr"] = "audible.fr", ["it"] = "audible.it", ["es"] = "audible.es", ["ja"] = "audible.jp",
+    };
+
+    /// <summary>Recordings found lately, so opening a hit twice asks once.</summary>
+    private static readonly ConcurrentDictionary<string, (DateTimeOffset At, JsonArray Recordings)> Known = new();
+
+    private static JsonObject Recording(JsonNode r) => new()
+    {
+        ["title"] = Upstream.Text(r["title"]),
+        ["subtitle"] = Upstream.Text(r["subtitle"]),
+        ["author"] = Upstream.Text(r["author"]),
+        ["narrator"] = Upstream.Text(r["narrator"]),
+        ["publisher"] = Upstream.Text(r["publisher"]),
+        ["year"] = Upstream.Text(r["publishedYear"]),
+        ["cover"] = Web(Upstream.Text(r["cover"])),
+        ["description"] = Upstream.Text(r["descriptionPlain"]) ?? Upstream.Text(r["description"]),
+        ["language"] = Matching.LanguageCode(Upstream.Text(r["language"])),
+        // Audible gives minutes, 0 when unknown.
+        ["duration"] = Upstream.Number(r["duration"]) is > 0 and var minutes ? minutes * 60 : null,
+        ["abridged"] = r["abridged"]?.GetValueKind() == System.Text.Json.JsonValueKind.True ? true : null,
+    };
+
+    /// <summary>How well a hit fits: every word starts a word of title or author, then an author, then a cover.</summary>
+    private static int Fit(JsonNode result, string[] words)
+    {
+        var text = $" {Matching.Normalize($"{Upstream.Text(result["title"])} {Upstream.Text(result["author"])}")} ";
+        var all = words.All(word => text.Contains($" {word}", StringComparison.Ordinal));
+        return (all ? 4 : 0) + (Upstream.Text(result["author"]) is { Length: > 0 } ? 2 : 0) + (Upstream.Text(result["cover_url"]) is { Length: > 0 } ? 1 : 0);
+    }
+
+    /// <summary>The key of obvious twins: same title, author and year, all known. Null keeps the hit on its own.</summary>
+    private static string? Twin(JsonNode result)
+    {
+        var (title, author, year) = (Matching.Normalize(Upstream.Text(result["title"]) ?? string.Empty), Matching.Normalize(Upstream.Text(result["author"]) ?? string.Empty), result["year"]?.ToString());
+        return title.Length == 0 || author.Length == 0 || string.IsNullOrEmpty(year) ? null : $"{title}\n{author}\n{year}";
+    }
+
+    private JsonObject View(JsonNode result, int twins, List<Candidate> library)
+    {
+        var (workId, title, author) = (Upstream.Text(result["work_id"]) ?? string.Empty, Upstream.Text(result["title"]) ?? string.Empty, Upstream.Text(result["author"]));
+        var sources = (result["sources"] as JsonArray ?? []).OfType<JsonNode>()
+            .Select(source => (Name: Upstream.Text(source["source_name"]), Url: Web(Upstream.Text(source["source_url"]))))
+            .Where(source => source.Name is not null)
+            .DistinctBy(source => source.Name)
+            .ToList();
+        if (sources.Count == 0 && Upstream.Text(result["source_name"]) is { } name)
+        {
+            sources.Add((name, Web(Upstream.Text(result["source_url"]))));
+        }
+
+        var publishers = (result["editions"] as JsonArray ?? []).Select(edition => Upstream.Text(edition?["publisher"])).OfType<string>().Distinct().Take(3);
+        return new JsonObject
+        {
+            ["workId"] = workId,
+            ["title"] = title,
+            ["author"] = author,
+            ["year"] = result["year"]?.DeepClone(),
+            ["cover"] = Upstream.Text(result["cover_url"]),
+            ["series"] = Upstream.Text(result["series_name"]),
+            ["seriesPosition"] = result["series_position"]?.ToString(),
+            ["publishers"] = new JsonArray([.. publishers.Select(p => JsonValue.Create(p))]),
+            ["sources"] = new JsonArray([.. sources.Select(source => new JsonObject { ["name"] = source.Name, ["url"] = source.Url })]),
+            ["hasAudiobook"] = result["has_audiobook"]?.GetValueKind() == System.Text.Json.JsonValueKind.True ? true : null,
+            ["twins"] = twins > 0 ? twins : null,
+            ["requests"] = new JsonArray([.. requests.ForWork(workId).Where(r => !r.Cancelled).Select(r => new JsonObject
+            {
+                ["id"] = r.UserId == Me.Id ? r.Id : null, ["language"] = r.Language, ["mine"] = r.UserId == Me.Id,
+            })]),
+            ["inLibrary"] = new JsonArray([.. Matching.Same(library, title, author).Select(c => new JsonObject { ["id"] = c.Id, ["language"] = Matching.LanguageCode(c.Language) })]),
+        };
+    }
+
+    /// <summary>Only web addresses are passed on, to open in a browser.</summary>
+    private static string? Web(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && url!.Length < 1000 ? url : null;
 
     /// <summary>Requests an audiobook in one language. Refused when it is already requested or in the library.</summary>
     [HttpPost("requests")]
@@ -87,7 +203,18 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
             ["cover_url"] = cover, ["year"] = book.Year, ["series"] = book.Series, ["series_position"] = book.SeriesPosition,
             ["external_source"] = "burrow-cinema", ["notes"] = $"Burrow Cinema: {Me.Name}",
         };
-        var created = await shelfarr.Call(HttpMethod.Post, "requests", body, cancel).ConfigureAwait(false);
+        JsonNode? created;
+        try
+        {
+            created = await shelfarr.Call(HttpMethod.Post, "requests", body, cancel).ConfigureAwait(false);
+        }
+        catch (UserException error) when (error.Message == Shelfarr.InLibrary)
+        {
+            // Not in Audiobookshelf (checked above), but Shelfarr still has the book as downloaded, e.g. after it was
+            // deleted. Its API cannot undo that; an admin removes the book in Shelfarr's library first.
+            throw new UserException(StatusCodes.Status409Conflict, "Shelfarr führt das Hörbuch noch als vorhanden. Ein Admin muss es in Shelfarr unter Bibliothek entfernen, dann geht die Anfrage");
+        }
+
         var made = created?["requests"]?[0] ?? throw new UserException(StatusCodes.Status502BadGateway, "Shelfarr hat keine Anfrage angelegt");
         var stored = new StoredRequest(made["id"]!.GetValue<long>(), Me.Id, Me.Name, workId, title, author, book.Language!, cover, book.Year, null, false, Database.Now);
         requests.Add(stored);
@@ -180,7 +307,8 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
         foreach (var other in requests.ForWork(workId).Where(r => !r.Cancelled && Matching.SameLanguage(r.Language, language)))
         {
             var state = Upstream.Text((await State(other.Id, cancel).ConfigureAwait(false))?["status"]);
-            if (state is not null && !Ended.Contains(state))
+            // A finished request only blocks while its book is in the library; the check below looks at that.
+            if (state is not null && !Ended.Contains(state) && state != "completed")
             {
                 throw new UserException(StatusCodes.Status409Conflict, other.UserId == Me.Id ? "Du hast dieses Hörbuch schon angefragt" : "Dieses Hörbuch hat schon jemand angefragt");
             }

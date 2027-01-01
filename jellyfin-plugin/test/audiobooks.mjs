@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const ABS_IMAGE = 'ghcr.io/advplyr/audiobookshelf:3.0.1'
+const ABS_IMAGE = `ghcr.io/advplyr/audiobookshelf:${process.env.AUDIOBOOKSHELF || '3.0.1'}`
 const SHELFARR_IMAGE = 'ghcr.io/pedro-revez-silva/shelfarr:2026.12.14.1'
 const ROOT_PASSWORD = 'root-marker-pw-4e2b'
 const REOPENED = 'Reopened an Audiobookshelf session'

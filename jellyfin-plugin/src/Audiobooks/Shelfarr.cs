@@ -6,10 +6,12 @@ namespace Jellyfin.Plugin.BurrowCinema;
 /// <summary>Shelfarr's API (docs/api.md there) with the token of the admin. Its errors become short German texts.</summary>
 public sealed class Shelfarr(IHttpClientFactory factory)
 {
+    public const string InLibrary = "Das Hörbuch ist schon in der Bibliothek";
+
     /// <summary>Known errors of Shelfarr (RequestsController, DuplicateDetectionService) and what the user reads.</summary>
     private static readonly (string Part, string Text)[] Errors =
     [
-        ("already in your library", "Das Hörbuch ist schon in der Bibliothek"),
+        ("already in your library", InLibrary),
         ("already has an active request", "Das Hörbuch ist schon angefragt"),
         ("User not found", "Der Shelfarr Token gehört zu keinem Benutzer. Bitte einen Token aus dem Profil eines Benutzers nehmen"),
         ("Cannot cancel", "Die Anfrage lässt sich nicht mehr abbrechen"),

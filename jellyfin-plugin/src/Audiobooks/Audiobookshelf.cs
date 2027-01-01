@@ -332,9 +332,10 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
 
     /// <summary>
     /// Removes a book with its files (hard delete), with the admin's key: the users' own accounts may not delete. Only
-    /// books, never podcasts. Audiobookshelf only logs a file it could not remove, so the entry is checked to be gone.
+    /// books, never podcasts. Audiobookshelf removes the entry first and then the folder, and only logs when a file could
+    /// not be removed. So afterwards the folder is looked up: true when files are left, which a later scan brings back.
     /// </summary>
-    public async Task Remove(string id, CancellationToken cancel)
+    public async Task<bool> Remove(string id, CancellationToken cancel)
     {
         var item = await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false);
         if (item is null || Upstream.Text(item["mediaType"]) != "book")
@@ -342,11 +343,31 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
             throw new UserException(StatusCodes.Status404NotFound, "Hörbuch nicht gefunden");
         }
 
-        await Admin(HttpMethod.Delete, $"items/{id}?hard=1", null, cancel, allowMissing: true).ConfigureAwait(false);
+        var library = await Admin(HttpMethod.Get, $"libraries/{Upstream.Text(item["libraryId"])}", null, cancel, allowMissing: true).ConfigureAwait(false);
+        var folder = Upstream.Text((library?["folders"] as JsonArray ?? []).FirstOrDefault(f => Upstream.Text(f?["id"]) == Upstream.Text(item["folderId"]))?["fullPath"]);
+        var answer = await Upstream.Send(factory, App, HttpMethod.Delete, Url($"items/{id}?hard=1"), Server.ApiKey, null, cancel).ConfigureAwait(false);
+        if (answer.Status == StatusCodes.Status403Forbidden)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, "Der Audiobookshelf API Key im Burrow Cinema Plugin darf nicht löschen. Bitte in Audiobookshelf das Recht Löschen geben oder den Key von root nehmen");
+        }
+
+        if (!answer.Ok && answer.Status != StatusCodes.Status404NotFound)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, $"Audiobookshelf: Fehler {answer.Status}");
+        }
+
         if (await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false) is not null)
         {
             throw new UserException(StatusCodes.Status502BadGateway, "Audiobookshelf hat das Hörbuch nicht gelöscht");
         }
+
+        if (folder is null || Upstream.Text(item["relPath"]) is not { Length: > 0 } relPath)
+        {
+            return false;
+        }
+
+        var left = await Upstream.Send(factory, App, HttpMethod.Post, Url("filesystem/pathexists"), Server.ApiKey, new JsonObject { ["directory"] = relPath, ["folderPath"] = folder }, cancel).ConfigureAwait(false);
+        return left.Ok && left["exists"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
     }
 
     /// <summary>A call with the admin's key, only for accounts, keys and deleting books. Null for a missing entry when allowed.</summary>
