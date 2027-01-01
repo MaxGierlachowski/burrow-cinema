@@ -191,7 +191,7 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     ok(items.data.total === 2 && items.data.items.length === 1 && items.data.items[0].title.startsWith('Alice'), `books with paging (${items.text.slice(0, 120)})`)
     const big = await api('GET', 'Audiobooks/items?limit=1000')
     ok(big.status === 400 || big.data.limit <= 100, 'the page size has a limit')
-    const kafka = (await api('GET', 'Audiobooks/items/search?q=kafka')).data[0]
+    let kafka = (await api('GET', 'Audiobooks/items/search?q=kafka')).data[0]
     ok(kafka?.title === 'Die Verwandlung' && kafka.language === 'de', 'search in the library, also by author')
     const detail = await api('GET', `Audiobooks/items/${kafka.id}`)
     ok(detail.data.authors[0] === 'Franz Kafka' && detail.data.narrators[0] === 'Erfundene Stimme' && detail.data.duration > 50, `details (${detail.text.slice(0, 160)})`)
@@ -308,6 +308,10 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     note(`Shelfarr on requesting it again: ${requestAgain.status} ${requestAgain.data.message ?? requestAgain.data.status}`)
 
     // Deleting: only with Jellyfin's right to delete media, for everybody, with the files, playbacks end.
+    // The rescan above may give the other book a new id, so it is looked up again.
+    const oldId = kafka.id
+    kafka = (await api('GET', 'Audiobooks/items/search?q=kafka')).data[0]
+    note(`the rescan ${kafka.id === oldId ? 'kept' : 'changed'} the id of the other book`)
     ok(!(await api('GET', `Audiobooks/items/${kafka.id}`)).data.canDelete, 'without the right no delete')
     ok((await api('DELETE', `Audiobooks/items/${kafka.id}`)).status === 403, 'and the plugin refuses it (403)')
     const policy = (await call('GET', `/Users/${userId}`, undefined, admin)).data.Policy
