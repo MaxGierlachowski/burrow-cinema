@@ -86,6 +86,8 @@ const releases = {
 module.exports = function createAudiobooks({ sendFile, media }) {
   const progress = {}
   const playbacks = {}
+  // Every report of a playback, for the smoke checks (GET /__report).
+  const syncs = []
 
   const statusOf = (r) => {
     if (r.cancelled) return 'cancelled'
@@ -192,6 +194,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     if (area === 'sessions') {
       const playback = playbacks[id]
       if (!playback) return fail(404, 'Die Wiedergabe ist beendet')
+      syncs.push({ itemId: playback.itemId, part, currentTime: input.currentTime, timeListened: input.timeListened, at: Date.now() })
       save(playback.itemId, Number(input.currentTime) || 0)
       if (part === 'close') delete playbacks[id]
       return { status: 204 }
@@ -215,7 +218,9 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     return false
   }
 
-  return { answer, open }
+  const state = () => ({ progress, syncs, requests: requests.map(view) })
+
+  return { answer, open, state }
 }
 
 function sendBuffer(req, res, data, type) {

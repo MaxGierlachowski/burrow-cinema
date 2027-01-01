@@ -639,7 +639,7 @@ function handle(req, res, body) {
   const m = req.method
   let match
 
-  if (p === '/__report') return json(res, report)
+  if (p === '/__report') return json(res, { ...report, audiobooks: audiobooks.state() })
   if (p.startsWith('/BurrowCinema/')) return plugin(req, res, p, q, m, body)
   if (p.startsWith('/radarr/') || p.startsWith('/sonarr/')) report.directArrCalls++
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
