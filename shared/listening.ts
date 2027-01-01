@@ -102,3 +102,59 @@ export function defaultLanguage(device: string = getLanguage()) {
 }
 
 export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code
+
+type Found = { requests: { id?: number; language: string; mine: boolean }[]; inLibrary: { id: string; language: string | null }[] }
+
+/** What already exists for a search hit: books in the library and requests, each with its language. */
+export function foundState(found: Found) {
+  const language = (code: string | null) => (code ? ` (${languageName(code)})` : '')
+  const notes = [
+    ...found.inLibrary.map((b) => t`In der Bibliothek${language(b.language)}`),
+    ...found.requests.map((r) => (r.mine ? t`Von dir angefragt${language(r.language)}` : t`Schon angefragt${language(r.language)}`)),
+  ]
+  return { notes, libraryId: found.inLibrary[0]?.id, myRequest: found.requests.find((r) => r.mine && r.id !== undefined)?.id }
+}
+
+/** Whether a language can still be requested: not in the library and not asked for yet in it. */
+export const requestable = (found: Found, language: string) =>
+  !found.requests.some((r) => r.language === language) && !found.inLibrary.some((b) => b.language === language)
+
+const WORKING = ['pending', 'searching', 'downloading', 'processing']
+/** A request Shelfarr still works on: its state is asked for again and again. */
+export const requestActive = (status: string) => WORKING.includes(status)
+/** A request that can still be cancelled. */
+export const requestCancellable = (status: string) =>
+  WORKING.includes(status) || status === 'not_found' || status === 'failed' || status === 'awaiting_purchase'
+
+/** 1:05:09 or 4:09, for durations and positions. */
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const rest = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
+}
+
+/** 12 Std. 5 Min. or 45 Min., for the length of a book. */
+export function hours(seconds: number) {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.round((seconds % 3600) / 60)
+  return h ? t`${h} Std. ${m} Min.` : t`${m} Min.`
+}
+
+/** The language of a book as Audiobookshelf has it (a code or an English name such as German), for people. */
+export function bookLanguage(value: string | undefined) {
+  if (!value) return undefined
+  const byName: Record<string, string> = {
+    german: 'de',
+    deutsch: 'de',
+    english: 'en',
+    englisch: 'en',
+    french: 'fr',
+    spanish: 'es',
+    italian: 'it',
+    dutch: 'nl',
+  }
+  const code = byName[value.toLowerCase()] ?? value
+  return LANGUAGES.some((l) => l.code === code) ? languageName(code) : value
+}

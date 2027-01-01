@@ -55,6 +55,8 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   /// iPhone: the tracks selected in the item, to tell which one the viewer changed (observeTrackChoice).
   private var selectionObserver: NSObjectProtocol?
   private var knownSelection: [AVMediaCharacteristic: AVMediaSelectionOption?]?
+  /// iPhone: pauses the film when the app leaves the screen.
+  private var backgroundObserver: NSObjectProtocol?
 
   /** Still on screen: a new title (the next episode) plays in it instead of opening another player. */
   var isActive: Bool { !closed }
@@ -87,6 +89,13 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       chrome = TvChrome(controller: controller, send: send, technicalRows: rows)
     #else
       chrome = PhoneChrome(controller: controller, send: send, technicalRows: rows) { [weak self] in self?.seek(to: $0) }
+      // The app has the audio background mode for audiobooks (expo-audio). Films stay as before: they pause in the
+      // background and get no picture in picture, which that mode would otherwise allow.
+      controller.allowsPictureInPicturePlayback = false
+      backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
+        [weak self] _ in
+        MainActor.assumeIsolated { self?.controller.player?.pause() }
+      }
     #endif
     timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.reportProgress() }
@@ -416,6 +425,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     if let timeObserver { player.removeTimeObserver(timeObserver) }
     notifications.forEach(NotificationCenter.default.removeObserver)
     selectionObserver.map(NotificationCenter.default.removeObserver)
+    backgroundObserver.map(NotificationCenter.default.removeObserver)
     observations = []
     player.replaceCurrentItem(with: nil)
     send("onClose", ["position": position.isFinite ? position : nil])

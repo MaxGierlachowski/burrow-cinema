@@ -96,10 +96,21 @@ export function resumeAt(book: Pick<ListenBook, 'duration' | 'progress'>, server
   return book.progress?.isFinished || position >= book.duration - 1 ? 0 : Math.max(0, position)
 }
 
-const statusOf = (err: unknown) => (typeof (err as { status?: unknown })?.status === 'number' ? (err as { status: number }).status : undefined)
+const statusOf = (err: unknown) =>
+  typeof (err as { status?: unknown })?.status === 'number' ? (err as { status: number }).status : undefined
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-const IDLE: ListenState = { book: null, phase: 'idle', error: null, playing: false, buffering: false, position: 0, rate: 1, sleep: null, undo: null }
+const IDLE: ListenState = {
+  book: null,
+  phase: 'idle',
+  error: null,
+  playing: false,
+  buffering: false,
+  position: 0,
+  rate: 1,
+  sleep: null,
+  undo: null,
+}
 
 export class Listener {
   private state: ListenState
@@ -118,9 +129,23 @@ export class Listener {
   private chapter = -1
   /** Bumped by open and stop, so answers for an earlier book are dropped. */
   private generation = 0
-  private readonly deps: { engine: ListenEngine; api: ListenApi; storage: ListenStorage; user: string; now: () => number; onPlay?: () => void }
+  private readonly deps: {
+    engine: ListenEngine
+    api: ListenApi
+    storage: ListenStorage
+    user: string
+    now: () => number
+    onPlay?: () => void
+  }
 
-  constructor(deps: { engine: ListenEngine; api: ListenApi; storage: ListenStorage; user: string; now?: () => number; onPlay?: () => void }) {
+  constructor(deps: {
+    engine: ListenEngine
+    api: ListenApi
+    storage: ListenStorage
+    user: string
+    now?: () => number
+    onPlay?: () => void
+  }) {
     this.deps = { now: Date.now, ...deps }
     this.state = { ...IDLE, rate: deps.storage.load('bc.listen.rate', 1) }
   }
@@ -180,7 +205,10 @@ export class Listener {
     if (generation !== this.generation) return
     const unplayable = playback.tracks.find((track) => track.mimeType && this.deps.engine.canPlay?.(track.mimeType) === false)
     if (unplayable || !playback.tracks.length) {
-      this.set({ phase: 'error', error: t`Dieses Gerät kann das Format ${unplayable?.mimeType ?? '?'} nicht abspielen. Der Admin kann das Hörbuch in Audiobookshelf umwandeln.` })
+      this.set({
+        phase: 'error',
+        error: t`Dieses Gerät kann das Format ${unplayable?.mimeType ?? '?'} nicht abspielen. Der Admin kann das Hörbuch in Audiobookshelf umwandeln.`,
+      })
       void this.deps.api.close(playback.id, book.progress?.currentTime ?? 0, 0).catch(() => undefined)
       return
     }
@@ -188,13 +216,20 @@ export class Listener {
     const pending = this.pendings()[book.id]
     const fromDevice = at === undefined && newerLocal(pending, book.progress)
     if (pending && !fromDevice) this.drop(book.id)
-    const position = at ?? resumeAt(book, playback.currentTime, pending)
-    const withChapters = { ...book, chapters: chapters.length ? chapters : bookChapters(playback.chapters, playback.tracks), duration: playback.duration || book.duration }
+    const resume = resumeAt(book, playback.currentTime, pending)
+    const position = at ?? resume
+    // Starting at a chapter can be undone like any jump: back to where the user was.
+    const undo = at !== undefined && Math.abs(at - resume) > 5 ? { position: resume, until: this.deps.now() + UNDO_FOR } : null
+    const withChapters = {
+      ...book,
+      chapters: chapters.length ? chapters : bookChapters(playback.chapters, playback.tracks),
+      duration: playback.duration || book.duration,
+    }
     const spot = trackAt(playback.tracks, position)
     this.track = spot.track
     this.last = null
     this.lastReport = this.deps.now()
-    this.set({ book: withChapters, phase: 'ready', position, playing: play })
+    this.set({ book: withChapters, phase: 'ready', position, playing: play, undo })
     this.chapter = chapterAt(withChapters.chapters, position)
     this.deps.engine.load(playback.tracks, spot, play, this.state.rate, this.lockScreen())
     if (play) this.deps.onPlay?.()

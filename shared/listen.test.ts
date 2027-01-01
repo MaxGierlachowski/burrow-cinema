@@ -1,17 +1,39 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Playback, Progress, Track } from './audiobooks.ts'
-import { listenedBetween, Listener, newerLocal, resumeAt, SYNC_EVERY, type EngineStatus, type ListenBook, type ListenEngine } from './listen.ts'
+import {
+  listenedBetween,
+  Listener,
+  newerLocal,
+  resumeAt,
+  SYNC_EVERY,
+  type EngineStatus,
+  type ListenBook,
+  type ListenEngine,
+} from './listen.ts'
 
 // Three tracks of 100 s, four chapters that cross the track borders.
-const TRACKS: Track[] = [0, 100, 200].map((startOffset, i) => ({ index: i + 1, startOffset, duration: 100, mimeType: 'audio/mp4', url: `t${i + 1}` }))
+const TRACKS: Track[] = [0, 100, 200].map((startOffset, i) => ({
+  index: i + 1,
+  startOffset,
+  duration: 100,
+  mimeType: 'audio/mp4',
+  url: `t${i + 1}`,
+}))
 const CHAPTERS = [
   { start: 0, end: 80, title: 'Eins' },
   { start: 80, end: 150, title: 'Zwei' },
   { start: 150, end: 260, title: '' },
   { start: 260, end: 300, title: 'Vier' },
 ]
-const book = (progress: Progress | null = null): ListenBook => ({ id: 'b1', title: 'Buch', author: 'Autorin', duration: 300, chapters: CHAPTERS, progress })
+const book = (progress: Progress | null = null): ListenBook => ({
+  id: 'b1',
+  title: 'Buch',
+  author: 'Autorin',
+  duration: 300,
+  chapters: CHAPTERS,
+  progress,
+})
 
 class HttpError extends Error {
   status: number
@@ -26,7 +48,12 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
   let now = 1_000_000
   let ids = 0
   const calls: { kind: string; args: unknown[] }[] = []
-  const engine = { loads: [] as { at: { track: number; offset: number }; play: boolean }[], seeks: [] as { track: number; offset: number }[], playing: false, lockScreen: [] as string[] }
+  const engine = {
+    loads: [] as { at: { track: number; offset: number }; play: boolean }[],
+    seeks: [] as { track: number; offset: number }[],
+    playing: false,
+    lockScreen: [] as string[],
+  }
   const fail = { sync: null as null | (() => Error), start: null as null | (() => Error), progress: null as null | (() => Error) }
   let serverProgress: Progress | null = progress
   const api = {
@@ -60,7 +87,10 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
     setLockScreen: (lock) => void engine.lockScreen.push(lock.title),
     unload: () => undefined,
   }
-  const store = { load: <T>(key: string, fallback: T) => (storage.has(key) ? (storage.get(key) as T) : fallback), save: (key: string, value: unknown) => void storage.set(key, value) }
+  const store = {
+    load: <T>(key: string, fallback: T) => (storage.has(key) ? (storage.get(key) as T) : fallback),
+    save: (key: string, value: unknown) => void storage.set(key, value),
+  }
   let played = 0
   const listener = new Listener({ engine: fake, api, storage: store, user: 'u1', now: () => now, onPlay: () => played++ })
   const tick = async (ms: number, status: Partial<EngineStatus> & { position?: number } = {}) => {
@@ -72,7 +102,12 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
     await flush()
   }
   return {
-    listener, calls, engine, fail, storage, tick,
+    listener,
+    calls,
+    engine,
+    fail,
+    storage,
+    tick,
     syncs: () => calls.filter((c) => c.kind === 'sync'),
     advance: (ms: number) => void (now += ms),
     now: () => now,
@@ -94,7 +129,12 @@ describe('listenedBetween', () => {
 })
 
 describe('resumeAt and newerLocal', () => {
-  const progress = (currentTime: number, lastUpdate: number, isFinished = false): Progress => ({ currentTime, progress: currentTime / 300, isFinished, lastUpdate })
+  const progress = (currentTime: number, lastUpdate: number, isFinished = false): Progress => ({
+    currentTime,
+    progress: currentTime / 300,
+    isFinished,
+    lastUpdate,
+  })
   it('takes the position kept on the device when it is newer', () => {
     assert.equal(resumeAt({ duration: 300, progress: progress(50, 1000) }, 50, { position: 90, at: 2000 }), 90)
   })
@@ -178,6 +218,17 @@ describe('Listener', () => {
     assert.deepEqual(t.engine.seeks.at(-1), { track: 0, offset: 80 })
   })
 
+  it('starts a book that was not playing at a chapter, with the way back to the saved place', async () => {
+    const t = setup({ serverTime: 40 })
+    await t.listener.open(book({ currentTime: 40, progress: 0.1, isFinished: false, lastUpdate: 1 }), { at: 150 })
+    assert.deepEqual(t.engine.loads[0], { at: { track: 1, offset: 50 }, play: true })
+    assert.equal(t.listener.getState().undo?.position, 40)
+    await flush()
+    assert.equal(t.syncs()[0].args[1], 150)
+    t.listener.undoJump()
+    assert.deepEqual(t.engine.seeks.at(-1), { track: 0, offset: 40 })
+  })
+
   it('ignores reports of the old place right after a seek', async () => {
     const t = setup()
     await t.listener.open(book())
@@ -237,11 +288,19 @@ describe('Listener', () => {
   })
 
   it('sends positions of closed books later, unless the server has a newer one', async () => {
-    const storage = new Map<string, unknown>([['bc.listen.pending.u1', { old: { position: 30, at: 5000 }, other: { position: 60, at: 5000 } }]])
+    const storage = new Map<string, unknown>([
+      ['bc.listen.pending.u1', { old: { position: 30, at: 5000 }, other: { position: 60, at: 5000 } }],
+    ])
     const t = setup({ storage })
     t.setServer({ currentTime: 10, progress: 0, isFinished: false, lastUpdate: 4000 })
     await t.listener.flushPending()
-    assert.deepEqual(t.calls.filter((c) => c.kind === 'save').map((c) => c.args), [['old', 30], ['other', 60]])
+    assert.deepEqual(
+      t.calls.filter((c) => c.kind === 'save').map((c) => c.args),
+      [
+        ['old', 30],
+        ['other', 60],
+      ],
+    )
     t.storage.set('bc.listen.pending.u1', { old: { position: 30, at: 5000 } })
     t.setServer({ currentTime: 90, progress: 0.3, isFinished: false, lastUpdate: 9000 })
     await t.listener.flushPending()

@@ -149,6 +149,15 @@
       "@react-native-community/datetimepicker",
       "./plugins/withCrashLog",
       "./plugins/withAppleTv",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
       "./plugins/withPlayerEngine",
       "./plugins/withLargeHeap",
       [

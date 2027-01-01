@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { bookChapters, chapterAt, chapterState, defaultLanguage, LANGUAGES, positionOf, seekRange, trackAt } from './listening.ts'
+import {
+  bookChapters,
+  bookLanguage,
+  clock,
+  foundState,
+  hours,
+  requestable,
+  chapterAt,
+  chapterState,
+  defaultLanguage,
+  LANGUAGES,
+  positionOf,
+  seekRange,
+  trackAt,
+} from './listening.ts'
 
 const tracks = [
   { startOffset: 0, duration: 100 },
@@ -118,5 +132,41 @@ describe('chapterState and seekRange', () => {
     assert.deepEqual(seekRange(chapters, 150, 300, false), { start: 100, end: 200 })
     assert.deepEqual(seekRange(chapters, 150, 300, true), { start: 0, end: 300 })
     assert.deepEqual(seekRange([], 150, 300, false), { start: 0, end: 300 })
+  })
+})
+
+describe('foundState and requestable', () => {
+  const found = {
+    requests: [
+      { id: 4, language: 'de', mine: true },
+      { language: 'en', mine: false },
+    ],
+    inLibrary: [{ id: 'b1', language: 'fr' }],
+  }
+  it('says what exists already, with languages', () => {
+    const state = foundState(found)
+    assert.deepEqual(state.notes, ['In der Bibliothek (Französisch)', 'Von dir angefragt (Deutsch)', 'Schon angefragt (Englisch)'])
+    assert.equal(state.libraryId, 'b1')
+    assert.equal(state.myRequest, 4)
+  })
+  it('allows only languages without a book or request', () => {
+    assert.equal(requestable(found, 'de'), false)
+    assert.equal(requestable(found, 'fr'), false)
+    assert.equal(requestable(found, 'es'), true)
+    assert.deepEqual(foundState({ requests: [], inLibrary: [] }).notes, [])
+  })
+})
+
+describe('clock, hours and bookLanguage', () => {
+  it('formats times', () => {
+    assert.equal(clock(65), '1:05')
+    assert.equal(clock(3909), '1:05:09')
+    assert.equal(hours(43500), '12 Std. 5 Min.')
+    assert.equal(hours(2700), '45 Min.')
+  })
+  it('names the language of a book', () => {
+    assert.equal(bookLanguage('German'), 'Deutsch')
+    assert.equal(bookLanguage('fr'), 'Französisch')
+    assert.equal(bookLanguage('Klingonisch'), 'Klingonisch')
   })
 })

@@ -19,6 +19,8 @@ import { BootSplash } from '@/components/BootSplash'
 import { SeasonalShow } from '@/components/SeasonalShow'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
+import { MiniPlayer } from '@/components/audiobooks/MiniPlayer'
+import { ListenProvider } from '@/lib/listen'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
 import { syncSettings } from '@shared/userSettings'
@@ -84,36 +86,44 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
 
   return (
     <CastPlaybackProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade_from_bottom' }}>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-          <Stack.Screen name="item/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="season/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="person/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="library/[type]" options={{ animation: PUSH }} />
-          <Stack.Screen
-            name="player/[id]"
-            options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
-          />
-          <Stack.Screen name="external/[source]/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="discover/[kind]/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="swipe/index" options={{ animation: PUSH }} />
-          <Stack.Screen name="swipe/taste" options={{ animation: PUSH }} />
-          <Stack.Screen name="folders/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="settings" options={{ animation: PUSH }} />
-          <Stack.Screen name="licenses" options={{ animation: PUSH }} />
-          <Stack.Screen name="draws/new" />
-          <Stack.Screen name="draws/[id]" options={{ animation: PUSH }} />
-          <Stack.Screen name="draws/stats" options={{ animation: PUSH }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="login" options={{ animation: 'fade' }} />
-        </Stack.Protected>
-        <Stack.Screen name="support" options={{ animation: PUSH }} />
-      </Stack>
-      <CastMiniBar />
-      <UpdateBanner />
-      <AnalyticsConsentSheet signedIn={!!session} />
+      <ListenProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade_from_bottom' }}>
+          <Stack.Protected guard={!!session}>
+            <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+            <Stack.Screen name="item/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="season/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="person/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="library/[type]" options={{ animation: PUSH }} />
+            <Stack.Screen
+              name="player/[id]"
+              options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
+            />
+            <Stack.Screen name="external/[source]/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="discover/[kind]/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="swipe/index" options={{ animation: PUSH }} />
+            <Stack.Screen name="swipe/taste" options={{ animation: PUSH }} />
+            <Stack.Screen name="folders/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="settings" options={{ animation: PUSH }} />
+            <Stack.Screen name="licenses" options={{ animation: PUSH }} />
+            <Stack.Screen name="draws/index" options={{ animation: PUSH }} />
+            <Stack.Screen name="draws/new" />
+            <Stack.Screen name="draws/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="draws/stats" options={{ animation: PUSH }} />
+            <Stack.Screen name="audiobooks/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="audiobooks/work" options={{ animation: PUSH }} />
+            <Stack.Screen name="audiobooks/request/[id]" options={{ animation: PUSH }} />
+            <Stack.Screen name="audiobooks/player" options={{ animation: 'slide_from_bottom' }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!session}>
+            <Stack.Screen name="login" options={{ animation: 'fade' }} />
+          </Stack.Protected>
+          <Stack.Screen name="support" options={{ animation: PUSH }} />
+        </Stack>
+        <CastMiniBar />
+        <MiniPlayer />
+        <UpdateBanner />
+        <AnalyticsConsentSheet signedIn={!!session} />
+      </ListenProvider>
     </CastPlaybackProvider>
   )
 }

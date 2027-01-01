@@ -9,6 +9,7 @@ import { useSession } from '@shared/hooks/useAuth'
 import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
 import { BurrowMark } from '@/components/BurrowMark'
 import { DiscoverFeed } from '@/components/discover/DiscoverFeed'
+import { DrawsButton } from '@/components/draws/DrawsButton'
 import { EmptyState } from '@/components/EmptyState'
 import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { Row } from '@/components/media/DetailLayout'
@@ -182,7 +183,11 @@ export default function Search() {
         contentContainerStyle={isTV ? { paddingBottom: 320 } : undefined}
         {...tvPageScrollProps}
       >
-        {!isTV && <PageHeader title={t('Entdecken')} subtitle={t('Neu, beliebt und passend zu dir')} />}
+        {!isTV && (
+          <PageHeader title={t('Entdecken')} subtitle={t('Neu, beliebt und passend zu dir')}>
+            <DrawsButton />
+          </PageHeader>
+        )}
         {systemText === undefined && (
           <View className="flex-row items-center gap-3">
             <View className="flex-1 justify-center">
