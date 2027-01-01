@@ -70,4 +70,13 @@ public sealed class Listening
     }
 
     public void End(string id) => open.TryRemove(id, out _);
+
+    /// <summary>Ends every playback of a book, of all users: it was deleted.</summary>
+    public void EndItem(string itemId)
+    {
+        foreach (var session in open.Values.Where(s => s.ItemId == itemId))
+        {
+            open.TryRemove(session.Id, out _);
+        }
+    }
 }

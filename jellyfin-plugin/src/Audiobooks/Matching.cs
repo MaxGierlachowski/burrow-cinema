@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 
 namespace Jellyfin.Plugin.BurrowCinema;
 
-/// <summary>A book in Audiobookshelf as far as matching needs it.</summary>
-public sealed record Candidate(string Id, string Title, string? Author, string? Language);
+/// <summary>A book in Audiobookshelf as far as matching needs it. Missing: its files are gone, so it does not count as in the library.</summary>
+public sealed record Candidate(string Id, string Title, string? Author, string? Language, bool Missing = false);
 
 /// <summary>
 /// Languages and whether a request and an Audiobookshelf item are the same book. Only a match without doubt counts:
@@ -40,7 +40,7 @@ public static class Matching
     /// <summary>The one item that is the requested book, or null when there is none or more than one could be.</summary>
     public static string? Pick(IEnumerable<Candidate> items, string title, string? author, string? language)
     {
-        var same = items.Where(item => SameTitle(item.Title, title) && SameAuthor(item.Author, author)).ToList();
+        var same = items.Where(item => !item.Missing && SameTitle(item.Title, title) && SameAuthor(item.Author, author)).ToList();
         var known = same.Where(item => LanguageCode(item.Language) is not null).ToList();
         var matching = known.Where(item => language is null || SameLanguage(LanguageCode(item.Language)!, language)).ToList();
         var unknown = same.Count - known.Count;
@@ -53,9 +53,9 @@ public static class Matching
         return matching.Count == 0 && known.Count == 0 && unknown == 1 ? same[0].Id : null;
     }
 
-    /// <summary>All items that could be the book, in any language: for "already in the library".</summary>
+    /// <summary>All items that could be the book, in any language: for "already in the library". Books without files do not count.</summary>
     public static IEnumerable<Candidate> Same(IEnumerable<Candidate> items, string title, string? author) =>
-        items.Where(item => SameTitle(item.Title, title) && SameAuthor(item.Author, author));
+        items.Where(item => !item.Missing && SameTitle(item.Title, title) && SameAuthor(item.Author, author));
 
     public static bool SameLanguage(string a, string b) => a == b || (a.StartsWith("pt", StringComparison.Ordinal) && b.StartsWith("pt", StringComparison.Ordinal));
 
@@ -102,7 +102,7 @@ public static class Matching
     public static Candidate Read(JsonNode item)
     {
         var metadata = item["media"]?["metadata"];
-        return new Candidate(Upstream.Text(item["id"]) ?? string.Empty, Upstream.Text(metadata?["title"]) ?? string.Empty, Upstream.Text(metadata?["authorName"]), Upstream.Text(metadata?["language"]));
+        return new Candidate(Upstream.Text(item["id"]) ?? string.Empty, Upstream.Text(metadata?["title"]) ?? string.Empty, Upstream.Text(metadata?["authorName"]), Upstream.Text(metadata?["language"]), Audiobookshelf.IsMissing(item));
     }
 
     private static Dictionary<string, string> Build(params string[] rows)

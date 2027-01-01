@@ -4,6 +4,7 @@ import {
   audiobooksSetUp,
   cancelAudiobookRequest,
   continueListening,
+  deleteAudiobook,
   defaultLanguage,
   getAudiobook,
   getAudiobookRequest,
@@ -103,6 +104,12 @@ export function useAudiobookActions(session: Session) {
     grab: useMutation({
       mutationFn: ({ id, releaseId }: { id: number; releaseId: number }) => grabRelease(session, id, releaseId),
       onSettled: refresh,
+    }),
+    /** Deletes a book for everybody; the caller stops its playback first. The book's own page is dropped, not refetched. */
+    remove: useMutation({
+      mutationFn: (id: string) => deleteAudiobook(session, id),
+      onSuccess: (_, id) => client.removeQueries({ queryKey: ['audiobooks', 'item', id] }),
+      onSettled: () => client.invalidateQueries({ queryKey: ['audiobooks'], predicate: (q) => q.queryKey[1] !== 'item' }),
     }),
     finished: useMutation({
       mutationFn: ({ id, finished }: { id: string; finished: boolean }) => setFinished(session, id, finished),

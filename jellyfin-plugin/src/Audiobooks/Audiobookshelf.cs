@@ -99,6 +99,9 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
     /// <summary>Audiobookshelf's ids are UUIDs, older ones li_ or aut_ and letters.</summary>
     public static bool IsId(string? id) => id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
+    /// <summary>Audiobookshelf knows the entry but its files are gone (isMissing) or unreadable (isInvalid).</summary>
+    public static bool IsMissing(JsonNode item) => item["isMissing"]?.GetValueKind() == System.Text.Json.JsonValueKind.True || item["isInvalid"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+
     /// <summary>Books that are only an ebook have no audio files.</summary>
     public static bool HasAudio(JsonNode item)
     {
@@ -327,7 +330,26 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         }
     }
 
-    /// <summary>A call with the admin's key, only for accounts and keys. Null for a missing entry when allowed.</summary>
+    /// <summary>
+    /// Removes a book with its files (hard delete), with the admin's key: the users' own accounts may not delete. Only
+    /// books, never podcasts. Audiobookshelf only logs a file it could not remove, so the entry is checked to be gone.
+    /// </summary>
+    public async Task Remove(string id, CancellationToken cancel)
+    {
+        var item = await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false);
+        if (item is null || Upstream.Text(item["mediaType"]) != "book")
+        {
+            throw new UserException(StatusCodes.Status404NotFound, "Hörbuch nicht gefunden");
+        }
+
+        await Admin(HttpMethod.Delete, $"items/{id}?hard=1", null, cancel, allowMissing: true).ConfigureAwait(false);
+        if (await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false) is not null)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, "Audiobookshelf hat das Hörbuch nicht gelöscht");
+        }
+    }
+
+    /// <summary>A call with the admin's key, only for accounts, keys and deleting books. Null for a missing entry when allowed.</summary>
     private async Task<JsonNode?> Admin(HttpMethod method, string path, JsonNode? body, CancellationToken cancel, bool allowMissing = false)
     {
         var answer = await Upstream.Send(factory, App, method, Url(path), Server.ApiKey, body, cancel).ConfigureAwait(false);

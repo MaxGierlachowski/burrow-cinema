@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Headphones, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Check, Headphones, Loader2, Pause, Play, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -7,9 +7,11 @@ import { ChapterList } from '@/components/audiobooks/ChapterList'
 import { Cover, ProgressLine } from '@/components/audiobooks/parts'
 import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useListen } from '@/lib/listen'
-import { bookChapters, bookLanguage, hours, listenBook, type AudiobookDetail as Detail } from '@shared/audiobooks'
+import { formatSize } from '@shared/arr'
+import { bookChapters, bookLanguage, hours, listenBook, MISSING, MISSING_LABEL, type AudiobookDetail as Detail } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobook, useAudiobookActions } from '@shared/hooks/useAudiobooks'
 
@@ -31,6 +33,8 @@ function Facts({ book }: { book: Detail }) {
     ['Länge', book.duration ? hours(book.duration) : undefined],
     ['Sprache', bookLanguage(book.language)],
     ['Erschienen', book.year],
+    ['Verlag', book.publisher],
+    ['Größe', formatSize(book.size)],
   ]
   return (
     <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5 text-sm">
@@ -58,13 +62,47 @@ function Description({ text }: { text: string }) {
   )
 }
 
+/** Deleting only after a confirmation that names the book: the files go for everybody. */
+function DeleteButton({ title, pending, onDelete }: { title: string; pending: boolean; onDelete: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button size="lg" variant="destructive" disabled={pending} onClick={() => setOpen(true)}>
+        {pending ? <Loader2 className="animate-spin" /> : <Trash2 />} Löschen
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>„{title}“ löschen?</DialogTitle>
+            <DialogDescription>Die Dateien werden auf dem Server für alle gelöscht. Das lässt sich nicht rückgängig machen.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">Abbrechen</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setOpen(false)
+                onDelete()
+              }}
+            >
+              <Trash2 /> Löschen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 /** A book of the library: everything about it, every chapter on the page, listen and mark as heard. */
 export default function AudiobookDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const session = useSession()
   const query = useAudiobook(session, id)
-  const { finished } = useAudiobookActions(session)
+  const { finished, remove } = useAudiobookActions(session)
   const { listener, state } = useListen()
 
   if (query.isLoading) {
@@ -112,10 +150,22 @@ export default function AudiobookDetail() {
     navigate('/audiobooks/player')
   }
   const playChapter = (index: number) => {
+    if (book.missing) return void toast.error(MISSING)
     if (current) {
       listener?.jumpToChapter(index)
       if (!current.playing) void listener?.play()
     } else void listen(chapters[index].start)
+  }
+
+  const deleteBook = async () => {
+    await listener?.forget(book.id)
+    remove.mutate(book.id, {
+      onSuccess: () => {
+        toast.success(`„${book.title}“ ist gelöscht`)
+        navigate('/audiobooks', { replace: true })
+      },
+      onError: (e) => toast.error(e.message),
+    })
   }
 
   return (
@@ -135,8 +185,17 @@ export default function AudiobookDetail() {
               <p className="text-xs text-muted-foreground">{book.progress?.isFinished ? 'Fertig gehört' : `${Math.round(heard * 100)} % gehört`}</p>
             </div>
           )}
+          {book.missing && (
+            <div role="status" className="flex gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+              <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
+              <div>
+                <p className="font-semibold text-destructive">{MISSING_LABEL}</p>
+                <p className="text-sm text-muted-foreground">{MISSING}</p>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
-            {listener && (
+            {listener && !book.missing && (
               <Button size="lg" onClick={playButton}>
                 {current?.playing ? <Pause /> : <Play />}
                 {current?.playing ? 'Pause' : started || current ? 'Weiterhören' : 'Anhören'}
@@ -156,6 +215,7 @@ export default function AudiobookDetail() {
               {book.progress?.isFinished ? <RotateCcw /> : <Check />}
               {book.progress?.isFinished ? 'Als ungehört markieren' : 'Als gehört markieren'}
             </Button>
+            {book.canDelete && <DeleteButton title={book.title} pending={remove.isPending} onDelete={() => void deleteBook()} />}
           </div>
           {book.description && <Description text={book.description} />}
         </div>

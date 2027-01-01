@@ -1056,4 +1056,13 @@ export const en: Record<string, string> = {
   'Auslosung, {0} offen': 'Draw, {0} open',
   'Zum Kapitel gesprungen': 'Jumped to chapter',
   'Zurück zu {0}': 'Back to {0}',
+  'Die Datei dieses Hörbuchs fehlt auf dem Server. Der Admin kann sie in Audiobookshelf wiederherstellen.': "This audiobook's file is missing on the server. The admin can restore it in Audiobookshelf.",
+  'Datei fehlt auf dem Server': 'File missing on the server',
+  'Die Dateien dieses Hörbuchs fehlen auf dem Server': "This audiobook's files are missing on the server",
+  'Verlag': 'Publisher',
+  '„{0}“ löschen?': 'Delete “{0}”?',
+  'Die Dateien werden auf dem Server für alle gelöscht. Das lässt sich nicht rückgängig machen.': 'The files are deleted on the server for everybody. This cannot be undone.',
+  '„{0}“ ist gelöscht': '“{0}” is deleted',
+  'Du darfst in Jellyfin keine Medien löschen': 'You may not delete media in Jellyfin',
+  'Audiobookshelf hat das Hörbuch nicht gelöscht': 'Audiobookshelf did not delete the audiobook',
 }

@@ -1,6 +1,6 @@
 import type { Playback, Progress, Track } from './audiobooks.ts'
 import { t } from './i18n.ts'
-import { bookChapters, chapterAt, positionOf, trackAt, type Chapter } from './listening.ts'
+import { MISSING, bookChapters, chapterAt, positionOf, trackAt, type Chapter } from './listening.ts'
 
 /**
  * Plays one audiobook at a time for both clients: keeps the position across tracks and chapters, reports it to the
@@ -18,6 +18,8 @@ export type ListenBook = {
   chapters?: Chapter[]
   tracks?: { startOffset: number; duration: number }[]
   progress: Progress | null
+  /** Its files are gone on the server: it cannot play. */
+  missing?: boolean
 }
 
 /** What the engine reports: the track (its place in the list) and the seconds in it. */
@@ -198,6 +200,10 @@ export class Listener {
     await this.stop()
     const generation = ++this.generation
     const chapters = bookChapters(book.chapters, book.tracks)
+    if (book.missing) {
+      this.set({ ...IDLE, rate: this.state.rate, book: { ...book, chapters }, phase: 'error', position: book.progress?.currentTime ?? 0, error: MISSING })
+      return
+    }
     this.set({ ...IDLE, rate: this.state.rate, book: { ...book, chapters }, phase: 'loading', position: book.progress?.currentTime ?? 0 })
     let playback: Playback
     try {
@@ -482,6 +488,12 @@ export class Listener {
     const listened = Math.round(this.listened)
     this.listened = 0
     await this.deps.api.close(playback.id, position, listened).catch(() => this.keep(book.id, position))
+  }
+
+  /** A book was deleted: its playback stops without reporting, and a position kept for it is dropped. */
+  async forget(itemId: string) {
+    if (this.state.book?.id === itemId) await this.stop({ forget: true })
+    this.drop(itemId)
   }
 
   /** Positions kept while offline for books no longer open: sent unless the server has a newer one. */

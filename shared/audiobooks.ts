@@ -30,6 +30,8 @@ export type Audiobook = {
   /** Full address, loads without a login header. */
   cover: string
   progress: Progress | null
+  /** Audiobookshelf knows the book, but its files are gone (or unreadable). Missing before plugin 1.3. */
+  missing?: boolean
 }
 
 /** series is the full list here, with the position in each. */
@@ -44,6 +46,10 @@ export type AudiobookDetail = Omit<Audiobook, 'series'> & {
   chapters: Chapter[]
   /** Where each audio file starts and how long it is, for books without chapters. */
   tracks?: { startOffset: number; duration: number }[]
+  /** Bytes of all files. */
+  size?: number
+  /** The user may delete it (the right to delete media in Jellyfin). Missing before plugin 1.3. */
+  canDelete?: boolean
 }
 
 export type AudiobookPage = { items: Audiobook[]; total: number; page: number; limit: number }
@@ -185,6 +191,11 @@ export const searchLibrary = async (s: Session, q: string) => (await call<Audiob
 export const getAudiobook = async (s: Session, id: string) => withCover(s, await call<AudiobookDetail>(s, `/items/${encodeURIComponent(id)}`))
 export const continueListening = async (s: Session) => (await call<Audiobook[]>(s, '/continue')).map((book) => withCover(s, book))
 
+/** Deletes the book and its files in Audiobookshelf, for everybody. */
+export const deleteAudiobook = (s: Session, id: string) => call<void>(s, `/items/${encodeURIComponent(id)}`, 'DELETE')
+
+export const MISSING_LABEL = t('Datei fehlt auf dem Server')
+
 export const setFinished = (s: Session, id: string, finished: boolean) =>
   call<void>(s, `/items/${encodeURIComponent(id)}/progress`, 'PUT', { finished })
 
@@ -218,6 +229,7 @@ export const listenBook = (book: AudiobookDetail): ListenBook => ({
   chapters: book.chapters,
   tracks: book.tracks,
   progress: book.progress,
+  missing: book.missing,
 })
 
 /** The calls of the shared player (shared/listen.ts) for one session. */

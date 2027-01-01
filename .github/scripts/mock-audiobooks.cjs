@@ -54,7 +54,13 @@ const library = [
     chapters: Array.from({ length: 120 }, (_, i) => ({ start: i * 0.5, end: (i + 1) * 0.5, title: `Gesang ${Math.floor(i / 5) + 1}, Teil ${(i % 5) + 1}` })),
   }),
   book('ab-tour', 'm4', 'Le Tour du monde en quatre-vingts jours', 'Jules Verne', 'fr', 'Paul Girard', { year: '1872', series: [{ name: 'Voyages extraordinaires', sequence: '11' }] }),
-  book('ab-schimmelreiter', 'm5', 'Der Schimmelreiter', 'Theodor Storm', 'de', 'Jonas Weber', { year: '1888' }),
+  // Chapters named only by numbers, as some rips have them: the apps show "Kapitel N" instead.
+  book('ab-schimmelreiter', 'm5', 'Der Schimmelreiter', 'Theodor Storm', 'de', 'Jonas Weber', {
+    year: '1888',
+    chapters: [{ start: 0, end: 100, title: '001' }, { start: 100, end: 250, title: '002' }, { start: 250, end: duration, title: '003' }],
+  }),
+  // Audiobookshelf still lists it, but its files are gone (isMissing): marked, no playing, it can be requested again.
+  book('ab-sandmann', 'm0', 'Der Sandmann', 'E. T. A. Hoffmann', 'de', 'Lena Brandt', { year: '1816', missing: true }),
 ]
 
 /** What Shelfarr finds. Each entry knows only work data; requests and the library are added per answer. */
@@ -65,6 +71,7 @@ const catalog = [
   { workId: 'ol:OL4W', title: 'Moby Dick', author: 'Herman Melville', year: 1851, cover: null },
   { workId: 'ol:OL5W', title: 'Frankenstein', author: 'Mary Shelley', year: 1818, cover: null },
   { workId: 'ol:OL6W', title: 'Die Leiden des jungen Werthers', author: 'Johann Wolfgang von Goethe', year: 1774, cover: null },
+  { workId: 'ol:OL8W', title: 'Der Sandmann', author: 'E. T. A. Hoffmann', year: 1816, cover: null },
   { workId: 'ol:OL7W', title: 'Twenty Thousand Leagues Under the Seas', author: 'Jules Verne', year: 1870, cover: null, series: 'Voyages extraordinaires', seriesPosition: '6' },
 ]
 
@@ -88,6 +95,8 @@ module.exports = function createAudiobooks({ sendFile, media }) {
   const playbacks = {}
   // Every report of a playback, for the smoke checks (GET /__report).
   const syncs = []
+  // Books deleted through the apps, for the smoke checks.
+  const deleted = []
 
   const statusOf = (r) => {
     if (r.cancelled) return 'cancelled'
@@ -102,11 +111,12 @@ module.exports = function createAudiobooks({ sendFile, media }) {
 
   const summary = (b) => ({
     id: b.id, title: b.title, subtitle: b.subtitle, author: b.author, narrator: b.narrator, series: b.series?.[0]?.name, language: b.language,
-    duration: b.duration, cover: `${BASE}/covers/u1/${b.id}/mock`, progress: progress[b.id] ?? null,
+    duration: b.duration, cover: `${BASE}/covers/u1/${b.id}/mock`, progress: progress[b.id] ?? null, missing: b.missing || undefined,
   })
   const detail = (b) => ({
     ...summary(b), series: b.series ?? [], description: b.description, authors: b.authors, narrators: b.narrators, genres: b.genres, year: b.year, publisher: 'Gemeinfrei', chapters: b.chapters,
     tracks: tracks.map((_, i) => ({ startOffset: i * TRACK_SECONDS, duration: TRACK_SECONDS })),
+    size: tracks.reduce((sum, track) => sum + track.length, 0), canDelete: true,
   })
   const save = (id, currentTime, isFinished = currentTime >= duration - 1) =>
     (progress[id] = { currentTime: isFinished ? duration : currentTime, progress: isFinished ? 1 : currentTime / duration, isFinished, lastUpdate: Date.now() })
@@ -130,7 +140,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
       return ok(catalog.filter((w) => same(w.title, q.q ?? '') || same(w.author, q.q ?? '')).map((w) => ({
         ...w,
         requests: requests.filter((r) => r.workId === w.workId && !r.cancelled).map((r) => ({ id: r.mine ? r.id : undefined, language: r.language, mine: r.mine })),
-        inLibrary: visible().filter((b) => b.title === w.title).map((b) => ({ id: b.id, language: b.language.length === 2 ? b.language : b.language === 'German' ? 'de' : 'en' })),
+        inLibrary: visible().filter((b) => b.title === w.title && !b.missing).map((b) => ({ id: b.id, language: b.language.length === 2 ? b.language : b.language === 'German' ? 'de' : 'en' })),
       })))
     }
 
@@ -172,6 +182,15 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     if (area === 'items') {
       const item = visible().find((b) => b.id === id)
       if (!item) return fail(404, 'Dieses Hörbuch gibt es nicht')
+      if (!part && method === 'DELETE') {
+        // Like the plugin: gone for everybody, its playbacks end, requests stop pointing to it.
+        library.splice(library.indexOf(item), 1)
+        for (const [key, p] of Object.entries(playbacks)) if (p.itemId === id) delete playbacks[key]
+        delete progress[id]
+        for (const r of requests) if (r.itemId === id) r.itemId = undefined
+        deleted.push(id)
+        return { status: 204 }
+      }
       if (!part) return ok(detail(item))
       if (part === 'progress') {
         if (input.finished === false) delete progress[id]
@@ -179,6 +198,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
         return { status: 204 }
       }
       if (part === 'play') {
+        if (item.missing) return fail(409, 'Die Dateien dieses Hörbuchs fehlen auf dem Server')
         for (const [key, p] of Object.entries(playbacks)) if (p.itemId === id) delete playbacks[key]
         const playback = crypto.randomBytes(32).toString('base64url')
         playbacks[playback] = { itemId: id }
@@ -218,7 +238,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     return false
   }
 
-  const state = () => ({ progress, syncs, requests: requests.map(view) })
+  const state = () => ({ progress, syncs, deleted, requests: requests.map(view) })
 
   return { answer, open, state }
 }

@@ -1,7 +1,7 @@
 import { Headphones } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { STATUS_LABEL, type Audiobook, type AudiobookRequest } from '@shared/audiobooks'
+import { MISSING_LABEL, STATUS_LABEL, type Audiobook, type AudiobookRequest } from '@shared/audiobooks'
 import { cn } from '@/lib/utils'
 
 export const bookLink = (id: string) => `/audiobooks/${encodeURIComponent(id)}`
@@ -30,15 +30,20 @@ export function ProgressLine({ value, className }: { value: number; className?: 
   )
 }
 
-/** A book in a grid or row: cover, title, author and how far the user got. */
+/** A book in a grid or row: cover, title, author and how far the user got; marked when its files are gone. */
 export function BookCard({ book }: { book: Audiobook }) {
   const progress = book.progress?.isFinished ? 1 : (book.progress?.progress ?? 0)
   return (
     <Link to={bookLink(book.id)} className="group block space-y-1.5">
-      <Cover src={book.cover} title={book.title} className="shadow-md ring-1 ring-white/5 transition group-hover:ring-primary/60" />
+      <Cover
+        src={book.cover}
+        title={book.title}
+        className={cn('shadow-md ring-1 ring-white/5 transition group-hover:ring-primary/60', book.missing && 'opacity-40')}
+      />
       {progress > 0 && <ProgressLine value={progress} />}
       <p className="line-clamp-2 text-sm font-medium">{book.title}</p>
       {book.author && <p className="truncate text-xs text-muted-foreground">{book.author}</p>}
+      {book.missing && <p className="text-xs font-medium text-destructive">{MISSING_LABEL}</p>}
     </Link>
   )
 }

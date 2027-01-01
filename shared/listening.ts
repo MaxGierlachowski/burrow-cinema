@@ -54,6 +54,9 @@ export function bookChapters(chapters: Chapter[] | undefined, tracks: TrackSpan[
   return []
 }
 
+/** Why a book whose files are gone does not play. */
+export const MISSING = t('Die Datei dieses Hörbuchs fehlt auf dem Server. Der Admin kann sie in Audiobookshelf wiederherstellen.')
+
 export type ChapterState = 'done' | 'current' | 'open'
 
 /** Where a chapter stands at a position: heard, the current one (with its progress from 0 to 1) or still open. */

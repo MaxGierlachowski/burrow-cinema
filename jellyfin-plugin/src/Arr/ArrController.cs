@@ -1,8 +1,5 @@
-using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Jellyfin.Data;
-using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
@@ -34,7 +31,7 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Bur
             ["audiobookshelf"] = Describe(Config.Audiobookshelf),
             ["tmdb"] = Config.TmdbToken.Length > 0,
             ["isAdmin"] = IsAdmin,
-            ["canDelete"] = CanDelete(),
+            ["canDelete"] = CanDelete(users),
         });
     }
 
@@ -104,7 +101,7 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Bur
             return Message(StatusCodes.Status403Forbidden, "This command is not allowed");
         }
 
-        if (method == "DELETE" && ArrRules.IsFile(path) && !CanDelete())
+        if (method == "DELETE" && ArrRules.IsFile(path) && !CanDelete(users))
         {
             return Message(StatusCodes.Status403Forbidden, "Your Jellyfin account may not delete media");
         }
@@ -122,7 +119,7 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Bur
                 body = ArrRules.MergeTitle(current.Body, body);
                 query = string.Empty;
             }
-            else if (CanDelete())
+            else if (CanDelete(users))
             {
                 query = "?deleteFiles=true";
             }
@@ -139,18 +136,6 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Bur
         var response = await arr.Send(method, path, query, body, cancel).ConfigureAwait(false);
         ArrRules.RemovePrivate(response.Body);
         return Json(response.Body, response.Status);
-    }
-
-    /// <summary>The same right that shows "Delete media" in Jellyfin, for all libraries.</summary>
-    private bool CanDelete()
-    {
-        // Jellyfin's own API keys belong to no user and act as administrator.
-        if (!Guid.TryParse(User.FindFirstValue("Jellyfin-UserId"), out var id) || id == Guid.Empty)
-        {
-            return IsAdmin;
-        }
-
-        return users.GetUserById(id)?.HasPermission(PermissionKind.EnableContentDeletion) == true;
     }
 
     private static ArrServer Server(string kind) => kind == "radarr" ? Config.Radarr : Config.Sonarr;
