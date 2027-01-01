@@ -661,6 +661,8 @@ def audiobooks():
     tap_text('Anhören')
     started = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since], 25)
     check('audiobooks: playback reports its position', started, str(book_syncs()[-3:]))
+    # uiautomator dumps only an idle screen, and a playing book updates it every second: pause before reading it.
+    key('KEYCODE_MEDIA_PAUSE', pause=2)
     check('audiobooks: player shows the chapter', wait_for_any(['Kapitel 1: Erstes Kapitel', 'Kapitel 2: Zweites Kapitel'], 10), str(texts()[:20]))
     shot('audiobooks-player')
 
@@ -674,7 +676,14 @@ def audiobooks():
             tap(row)
             jumped = wait_report(lambda r: (book_time(r) or 0) >= 245, 20)
             check('audiobooks: chapter jump across tracks reported', jumped, str(book_time()))
+            key('KEYCODE_MEDIA_PAUSE', pause=2)
             check('audiobooks: player follows the chapter', wait_for('Kapitel 3: Drittes Kapitel', 10), str(texts()[:20]))
+
+    # Play on for the lock screen.
+    play = starts('Abspielen')
+    if check('audiobooks: player offers Abspielen', play, str(texts()[:20])):
+        tap(play[0])
+        time.sleep(2)
 
     # Lock the screen: the book keeps playing and reporting, the lock screen has its controls.
     before = book_time() or 0
@@ -721,6 +730,7 @@ def audiobooks():
             tap(row)
             at = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since and 99 <= (e['currentTime'] or 0) <= 160], 25)
             check('audiobooks: chapter tap plays from its start', at, str(book_syncs()[-3:]))
+            key('KEYCODE_MEDIA_PAUSE', pause=2)
             shot('audiobooks-details-chapters')
         close = starts('Hörbuch schließen')
         if check('audiobooks: mini player shows', close, str(texts()[:20])):
