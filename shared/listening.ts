@@ -26,16 +26,30 @@ export function chapterAt(chapters: Pick<Chapter, 'start' | 'end'>[], position: 
   return position >= chapters[last].end ? last : -1
 }
 
-/** A chapter title that says something: not empty, not just a number or the name of a file. */
-const usable = (title: string | undefined) => !!title && /\p{L}/u.test(title) && !/\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i.test(title.trim())
+/** Only digits with punctuation or spaces ("001", "12.", "3 - 4"). Written without Unicode property escapes, which Hermes reads differently. */
+const numeric = (title: string) => /\d/.test(title) && !/[^\s\d!-/:-@[-`{-~\u2013\u2014\u2026\u00b7]/.test(title)
+const fileName = (title: string) => /\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i.test(title)
+/** Something besides digits, punctuation and spaces: a title that says something. */
+const worded = (title: string) => /[^\s\d!-/:-@[-`{-~\u2013\u2014\u2026\u00b7]/.test(title)
 
 /**
- * The chapters to list for a book: its own (untitled ones as "Kapitel N"), otherwise its tracks when there are
- * several, otherwise none (the seek bar covers the whole book then).
+ * The chapters to list for a book: its own, otherwise its tracks when there are several, otherwise none (the seek bar
+ * covers the whole book then). A chapter without a title that says something (empty, a file name, only a number) is
+ * "Kapitel N" by its place. A single number among real titles is kept when it is not just the place: that chapter is really called so ("1984").
  */
 export function bookChapters(chapters: Chapter[] | undefined, tracks: TrackSpan[] | undefined): Chapter[] {
-  const label = (title: string | undefined, i: number) => (usable(title) ? title!.trim() : t`Kapitel ${i + 1}`)
-  if (chapters?.length) return chapters.map((c, i) => ({ start: c.start, end: c.end, title: label(c.title, i) }))
+  if (chapters?.length) {
+    const titles = chapters.map((c) => (c.title ?? '').trim())
+    const real = titles.filter((title) => worded(title) && !fileName(title)).length
+    const keepNumber = real > 0 && titles.filter(numeric).length === 1
+    return chapters.map((c, i) => {
+      const title = titles[i]
+      // A number that is just the chapter's place ("003" as the third) stays a number, not a title.
+      const place = /^\d+$/.test(title) && [i, i + 1].includes(Number(title))
+      const usable = (worded(title) && !fileName(title)) || (keepNumber && numeric(title) && !place)
+      return { start: c.start, end: c.end, title: usable ? title : t`Kapitel ${i + 1}` }
+    })
+  }
   if (tracks && tracks.length > 1) return tracks.map((tr, i) => ({ start: tr.startOffset, end: tr.startOffset + tr.duration, title: t`Kapitel ${i + 1}` }))
   return []
 }
