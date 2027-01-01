@@ -66,7 +66,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         return Json(await Summaries(new JsonArray([.. found.DistinctBy(item => Upstream.Text(item["id"])).Select(item => item.DeepClone())]), cancel).ConfigureAwait(false));
     }
 
-    /// <summary>Everything about one audiobook: people, series, description, chapters and the user's progress.</summary>
+    /// <summary>Everything about one audiobook: people, series, description, chapters, tracks and the user's progress.</summary>
     [HttpGet("items/{id}")]
     public async Task<ActionResult> Item(string id, CancellationToken cancel)
     {
@@ -81,6 +81,11 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         details["year"] = Upstream.Text(metadata?["publishedYear"]);
         details["publisher"] = Upstream.Text(metadata?["publisher"]);
         details["chapters"] = Chapters(item["media"]?["chapters"]);
+        // Where each file starts: the apps show the tracks as chapters when a book has none.
+        details["tracks"] = new JsonArray([.. (item["media"]?["tracks"] as JsonArray ?? []).Select(t => new JsonObject
+        {
+            ["startOffset"] = Upstream.Number(t?["startOffset"]), ["duration"] = Upstream.Number(t?["duration"]),
+        })]);
         return Json(details);
     }
 

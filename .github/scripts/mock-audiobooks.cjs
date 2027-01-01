@@ -42,8 +42,17 @@ const book = (id, poster, title, author, language, narrator, extra = {}) => ({
 })
 const library = [
   book('ab-verwandlung', 'm1', 'Die Verwandlung', 'Franz Kafka', 'German', 'Lena Brandt', { year: '1915' }),
-  book('ab-alice', 'm2', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'English', 'Tom Hale', { year: '1865' }),
-  book('ab-pride', 'm3', 'Pride and Prejudice', 'Jane Austen', 'en', 'Ruth Moore', { year: '1813', subtitle: 'A Novel' }),
+  // One chapter without a title (the apps call it Kapitel 2), one book without chapters (its tracks stand in) and
+  // one with 120 chapters, for scrolling a long list.
+  book('ab-alice', 'm2', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'English', 'Tom Hale', {
+    year: '1865',
+    chapters: [{ start: 0, end: 25, title: 'Down the Rabbit-Hole' }, { start: 25, end: 45, title: '' }, { start: 45, end: duration, title: 'The Caucus-Race' }],
+  }),
+  book('ab-pride', 'm3', 'Pride and Prejudice', 'Jane Austen', 'en', 'Ruth Moore', { year: '1813', subtitle: 'A Novel', chapters: [] }),
+  book('ab-odyssee', 'm6', 'Die Odyssee', 'Homer', 'de', 'Karl Sommer', {
+    year: '1781',
+    chapters: Array.from({ length: 120 }, (_, i) => ({ start: i * 0.5, end: (i + 1) * 0.5, title: `Gesang ${Math.floor(i / 5) + 1}, Teil ${(i % 5) + 1}` })),
+  }),
   book('ab-tour', 'm4', 'Le Tour du monde en quatre-vingts jours', 'Jules Verne', 'fr', 'Paul Girard', { year: '1872', series: [{ name: 'Voyages extraordinaires', sequence: '11' }] }),
   book('ab-schimmelreiter', 'm5', 'Der Schimmelreiter', 'Theodor Storm', 'de', 'Jonas Weber', { year: '1888' }),
 ]
@@ -95,6 +104,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
   })
   const detail = (b) => ({
     ...summary(b), series: b.series ?? [], description: b.description, authors: b.authors, narrators: b.narrators, genres: b.genres, year: b.year, publisher: 'Gemeinfrei', chapters: b.chapters,
+    tracks: tracks.map((_, i) => ({ startOffset: i * TRACK_SECONDS, duration: TRACK_SECONDS })),
   })
   const save = (id, currentTime, isFinished = currentTime >= duration - 1) =>
     (progress[id] = { currentTime: isFinished ? duration : currentTime, progress: isFinished ? 1 : currentTime / duration, isFinished, lastUpdate: Date.now() })

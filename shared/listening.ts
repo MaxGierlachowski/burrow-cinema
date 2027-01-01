@@ -26,6 +26,38 @@ export function chapterAt(chapters: Pick<Chapter, 'start' | 'end'>[], position: 
   return position >= chapters[last].end ? last : -1
 }
 
+/** A chapter title that says something: not empty, not just a number or the name of a file. */
+const usable = (title: string | undefined) => !!title && /\p{L}/u.test(title) && !/\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i.test(title.trim())
+
+/**
+ * The chapters to list for a book: its own (untitled ones as "Kapitel N"), otherwise its tracks when there are
+ * several, otherwise none (the seek bar covers the whole book then).
+ */
+export function bookChapters(chapters: Chapter[] | undefined, tracks: TrackSpan[] | undefined): Chapter[] {
+  const label = (title: string | undefined, i: number) => (usable(title) ? title!.trim() : t`Kapitel ${i + 1}`)
+  if (chapters?.length) return chapters.map((c, i) => ({ start: c.start, end: c.end, title: label(c.title, i) }))
+  if (tracks && tracks.length > 1) return tracks.map((tr, i) => ({ start: tr.startOffset, end: tr.startOffset + tr.duration, title: t`Kapitel ${i + 1}` }))
+  return []
+}
+
+export type ChapterState = 'done' | 'current' | 'open'
+
+/** Where a chapter stands at a position: heard, the current one (with its progress from 0 to 1) or still open. */
+export function chapterState(chapter: Pick<Chapter, 'start' | 'end'>, index: number, current: number, position: number): { state: ChapterState; progress: number } {
+  if (index === current) {
+    const length = chapter.end - chapter.start
+    return { state: 'current', progress: length > 0 ? Math.min(1, Math.max(0, (position - chapter.start) / length)) : 0 }
+  }
+  return position >= chapter.end || index < current ? { state: 'done', progress: 1 } : { state: 'open', progress: 0 }
+}
+
+/** The part of the book the seek bar covers: the current chapter, or the whole book without chapters. */
+export function seekRange(chapters: Pick<Chapter, 'start' | 'end'>[], position: number, duration: number, wholeBook: boolean) {
+  const index = chapterAt(chapters, position)
+  if (wholeBook || index === -1) return { start: 0, end: duration }
+  return { start: chapters[index].start, end: chapters[index].end }
+}
+
 /** The languages Shelfarr knows (ReleaseParserService::LANGUAGES there), the same list the plugin checks. */
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: 'de', name: t('Deutsch') },

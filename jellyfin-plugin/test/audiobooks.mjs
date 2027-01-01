@@ -195,6 +195,7 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     ok(kafka?.title === 'Die Verwandlung' && kafka.language === 'de', 'search in the library, also by author')
     const detail = await api('GET', `Audiobooks/items/${kafka.id}`)
     ok(detail.data.authors[0] === 'Franz Kafka' && detail.data.narrators[0] === 'Erfundene Stimme' && detail.data.duration > 50, `details (${detail.text.slice(0, 160)})`)
+    ok(detail.data.tracks?.length === 3 && detail.data.tracks[1].startOffset > 19 && detail.data.tracks[2].duration > 19, `details list the tracks (${JSON.stringify(detail.data.tracks)})`)
     ok((await api('GET', 'Audiobooks/items/..%2F..%2Fapi%2Fusers')).status >= 400 && (await api('GET', 'Audiobooks/items/a%20b')).status >= 400, 'ids are checked')
     const cover = await fetch(`${base()}${kafka.cover}`)
     ok(cover.status === 200 && cover.headers.get('content-type').startsWith('image/'), `the cover loads without a login (${cover.status})`)
