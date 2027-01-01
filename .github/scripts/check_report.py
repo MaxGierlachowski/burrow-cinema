@@ -53,6 +53,14 @@ if mode == 'phone':
     check('swipe answers stored in the Jellyfin plugin', any(c.startswith('PUT taste/swipes/') for c in r['pluginDataCalls']), str(r['pluginDataCalls'][:12]))
     check('vote in the draw stored in the Jellyfin plugin', any(c.startswith('PUT draws/draw-1/swipes/') for c in r['pluginDataCalls']))
     check('TV code authorized', '482913' in r['authorizedCodes'])
+    syncs = r.get('audiobooks', {}).get('syncs', [])
+    listened = [e['timeListened'] or 0 for e in syncs]
+    check('audiobook playback reported', len(syncs) >= 3, str(len(syncs)))
+    check('audiobook listening counted', sum(listened) >= 20, str(sum(listened)))
+    # Listening is never more than the time since the last report (speed 1 in the run): a chapter jump or a seek is not listening.
+    gaps = [(e['timeListened'] or 0, (e['at'] - p['at']) / 1000) for p, e in zip(syncs, syncs[1:])]
+    check('audiobook jumps not counted as listening', all(0 <= x <= gap + 2 for x, gap in gaps), str(gaps))
+    check('audiobook playback closed', any(e['part'] == 'close' for e in syncs), str(syncs[-3:]))
 else:
     check('Quick Connect login', r['quickConnectLogins'] >= 1)
     first = of('m1', 'playing')

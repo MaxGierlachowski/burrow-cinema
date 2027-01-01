@@ -10,11 +10,12 @@ Ein schlanker, mobil optimierter Web Client für Jellyfin. Anmelden mit dem eige
 * Ordner für eigene Sammlungen, auch mit Titeln, die noch fehlen. Sie liegen im Jellyfin Profil und sind auf allen Geräten gleich
 * Entdecken und Swipen: neue Titel von TMDB, auf Wunsch mit Vorschlägen einer eigenen KI
 * Fehlende Filme und Serien direkt in Radarr bzw. Sonarr anfragen, mit Auswahl aus allen Qualitätsprofilen
-* Auslosung: gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben
+* Auslosung: gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben. Der Knopf dafür sitzt in Entdecken und zeigt offene Einladungen
+* Hörbücher: eigener Tab mit Weiterhören, Bibliothek aus Audiobookshelf und Anfragen über Shelfarr (mit Sprache und Wahl des Releases). Player mit Kapiteln, Tempo, Schlaf Timer, Mini Player, Sperrbildschirm und Fortschritt, der mit Audiobookshelf abgeglichen wird, auch nach einer Zeit ohne Netz
 * Lässt sich auf dem Handy zum Home Bildschirm hinzufügen
 
 ## Einrichten: das Plugin für Jellyfin
-Alles, was mehrere Benutzer teilen, liegt im [Burrow Cinema Plugin für Jellyfin](jellyfin-plugin/README.md): Radarr, Sonarr und TMDB für alle Benutzer, Auslosungen, geteilte Ordner, Swipe Antworten und die Anbindung an Claude. Der Admin installiert es einmal, die Benutzer melden sich nur an. Einen eigenen Server braucht es dafür nicht.
+Alles, was mehrere Benutzer teilen, liegt im [Burrow Cinema Plugin für Jellyfin](jellyfin-plugin/README.md): Radarr, Sonarr und TMDB für alle Benutzer, Hörbücher über Shelfarr und Audiobookshelf, Auslosungen, geteilte Ordner, Swipe Antworten und die Anbindung an Claude. Der Admin installiert es einmal, die Benutzer melden sich nur an. Einen eigenen Server braucht es dafür nicht.
 
 Ohne Plugin ist Burrow Cinema ein normaler Jellyfin Client mit Bibliothek, Suche, Wiedergabe, Bewertungen und eigenen Ordnern.
 
@@ -61,7 +62,7 @@ docker compose up -d --build
 Bei jedem Push auf `main` wird das Image unter `ghcr.io/maxgierlachowski/burrow-cinema:latest` veröffentlicht (für amd64 und arm64).
 
 ## Android App
-Im Ordner `app/` liegt eine native App (Expo), die genauso aussieht und funktioniert wie die Web App und dieselbe Logik aus `shared/` nutzt. Dazu kommen native Extras: Haptik, Benachrichtigungen zu Auslosungen, Hintergrundprüfung auf neue Einladungen, Offline Cache und HTTP Zugriff im Heimnetz.
+Im Ordner `app/` liegt eine native App (Expo), die genauso aussieht und funktioniert wie die Web App und dieselbe Logik aus `shared/` nutzt. Dazu kommen native Extras: Haptik, Hörbücher im Hintergrund und auf dem Sperrbildschirm, Benachrichtigungen zu Auslosungen, Hintergrundprüfung auf neue Einladungen, Offline Cache und HTTP Zugriff im Heimnetz.
 
 Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlachowski/burrow-cinema/releases). Der Workflow `android.yml` baut es bei jeder Änderung an `app/` oder `shared/` und veröffentlicht es bei jedem Tag wie `001` als Release. Details in [app/README.md](app/README.md) und [docs/expo-plan.md](docs/expo-plan.md).
 
@@ -72,6 +73,7 @@ Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlach
 | Zugänge für Radarr, Sonarr und TMDB | Plugin Konfiguration auf dem Jellyfin Server, nur für Admins |
 | Auslosungen, geteilte Ordner, Swipe Antworten und Geschmack | `burrowcinema.db` im Datenordner von Jellyfin, ohne Plugin bleiben Swipe Antworten auf dem Gerät |
 | Claude Verbindungen | Ebenfalls `burrowcinema.db`: registrierte Clients, Tokens nur als SHA 256 Hash, dazu der Jellyfin Token der jeweiligen Anmeldung |
+| Hörbücher und Hörfortschritt | In Audiobookshelf, ein Konto je Jellyfin Benutzer. Ohne Netz gehörte Stellen warten auf dem Gerät, bis sie gesendet sind |
 | Jellyfin Login | Nur auf dem jeweiligen Gerät |
 
 Passwörter speichert das Plugin nicht.

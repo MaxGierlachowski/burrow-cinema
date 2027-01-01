@@ -8,12 +8,11 @@ import { plural } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
-import { ProgressBar, SectionTitle } from '@/components/draws/DrawParts'
+import { BackHeader, ProgressBar, SectionTitle, useScreenPadding } from '@/components/draws/DrawParts'
 import { useManualRefresh } from '@/components/draws/useManualRefresh'
 import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/PosterCard'
 import { PluginGuide } from '@/components/PluginGuide'
-import { PageHeader, Screen } from '@/components/Screen'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
@@ -79,8 +78,10 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
 
 const newDraw = () => router.push('/draws/new')
 
+/** All draws; opens from the button in Entdecken, from notifications and after a draw was deleted. */
 export default function Draws() {
   const session = useSession()
+  const padding = useScreenPadding(32)
   const available = !!dataServer()
   const query = useQuery({
     queryKey: ['draws'],
@@ -107,8 +108,8 @@ export default function Draws() {
 
   if (!available) {
     return (
-      <Screen className="px-4">
-        <PageHeader title={t('Auslosung')} />
+      <View className="flex-1 bg-background" style={padding}>
+        <BackHeader title={t('Auslosung')} fallback="/search" />
         <EmptyState
           icon={BurrowMark}
           title={t('Gemeinsam aussuchen')}
@@ -116,14 +117,14 @@ export default function Draws() {
         >
           <PluginGuide />
         </EmptyState>
-      </Screen>
+      </View>
     )
   }
 
   return (
-    <Screen>
+    <View className="flex-1 bg-background">
       <ScrollView
-        contentContainerClassName="px-4 pb-8"
+        contentContainerStyle={padding}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -134,7 +135,7 @@ export default function Draws() {
           />
         }
       >
-        <PageHeader title={t('Auslosung')} subtitle={t('Swipen und gemeinsam entscheiden')}>
+        <BackHeader title={t('Auslosung')} subtitle={t('Swipen und gemeinsam entscheiden')} fallback="/search">
           <View className="flex-row gap-2">
             <Button
               size="icon-lg"
@@ -147,7 +148,7 @@ export default function Draws() {
               {t('Neu')}
             </Button>
           </View>
-        </PageHeader>
+        </BackHeader>
 
         {query.isLoading && (
           <View className="gap-3">
@@ -182,6 +183,6 @@ export default function Draws() {
           })}
         </View>
       </ScrollView>
-    </Screen>
+    </View>
   )
 }

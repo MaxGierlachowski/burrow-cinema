@@ -430,7 +430,7 @@ function formatAge(hours?: number) {
   return t`vor ${Math.floor(days / 365)} J.`
 }
 
-const formatSize = (bytes?: number) =>
+export const formatSize = (bytes?: number) =>
   !bytes ? undefined : bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
 
 /** What the release list shows of a release, the same on every device. */

@@ -11,6 +11,10 @@ export type DrawStatus = 'scheduled' | 'running' | 'ended'
  * Draws change on other devices (votes, an early end by the creator), so they are always loaded fresh when shown,
  * also when the app comes back to the foreground, and polled while not ended.
  */
+/** Running draws in which the user still has titles to swipe, for the count on the way to the Auslosung. */
+export const openDraws = (draws: DrawSummary[], userId: string) =>
+  draws.filter((d) => d.status === 'running' && (d.participants.find((p) => p.id === userId)?.swiped ?? 0) < d.itemCount).length
+
 export const DRAW_FRESH = { staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as const
 export const drawPolling = (status?: DrawStatus) => (status === 'ended' ? false : 15_000)
 export type DrawItemType = 'Movie' | 'Series' | 'Movie,Series'

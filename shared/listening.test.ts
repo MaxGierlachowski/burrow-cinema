@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chapterAt, defaultLanguage, LANGUAGES, positionOf, trackAt } from './listening.ts'
+import {
+  bookChapters,
+  bookLanguage,
+  clock,
+  foundState,
+  hours,
+  requestable,
+  chapterAt,
+  chapterState,
+  defaultLanguage,
+  LANGUAGES,
+  positionOf,
+  seekRange,
+  trackAt,
+} from './listening.ts'
 
 const tracks = [
   { startOffset: 0, duration: 100 },
@@ -67,5 +81,92 @@ describe('defaultLanguage', () => {
 
   it('has every language once', () => {
     assert.equal(new Set(LANGUAGES.map((l) => l.code)).size, LANGUAGES.length)
+  })
+})
+
+describe('bookChapters', () => {
+  it('names chapters without a usable title by their number', () => {
+    const chapters = bookChapters(
+      [
+        { start: 0, end: 10, title: 'Prolog' },
+        { start: 10, end: 20, title: '' },
+        { start: 20, end: 30, title: '003' },
+        { start: 30, end: 40, title: '04 - Track.mp3' },
+        { start: 40, end: 50, title: '  Das Ende ' },
+      ],
+      tracks,
+    )
+    assert.deepEqual(chapters.map((c) => c.title), ['Prolog', 'Kapitel 2', 'Kapitel 3', 'Kapitel 4', 'Das Ende'])
+  })
+
+  it('takes the tracks as chapters when a book has none', () => {
+    assert.deepEqual(bookChapters([], tracks), [
+      { start: 0, end: 100, title: 'Kapitel 1' },
+      { start: 100, end: 150, title: 'Kapitel 2' },
+      { start: 150, end: 350, title: 'Kapitel 3' },
+    ])
+  })
+
+  it('has no chapters for a single track without any', () => {
+    assert.deepEqual(bookChapters(undefined, [{ startOffset: 0, duration: 100 }]), [])
+    assert.deepEqual(bookChapters([], undefined), [])
+  })
+})
+
+describe('chapterState and seekRange', () => {
+  const chapters = [
+    { start: 0, end: 100 },
+    { start: 100, end: 200 },
+    { start: 200, end: 300 },
+  ]
+  it('marks heard, current with its progress, and open chapters', () => {
+    const current = chapterAt(chapters, 150)
+    assert.deepEqual(chapters.map((c, i) => chapterState(c, i, current, 150)), [
+      { state: 'done', progress: 1 },
+      { state: 'current', progress: 0.5 },
+      { state: 'open', progress: 0 },
+    ])
+  })
+
+  it('covers the chapter or the whole book', () => {
+    assert.deepEqual(seekRange(chapters, 150, 300, false), { start: 100, end: 200 })
+    assert.deepEqual(seekRange(chapters, 150, 300, true), { start: 0, end: 300 })
+    assert.deepEqual(seekRange([], 150, 300, false), { start: 0, end: 300 })
+  })
+})
+
+describe('foundState and requestable', () => {
+  const found = {
+    requests: [
+      { id: 4, language: 'de', mine: true },
+      { language: 'en', mine: false },
+    ],
+    inLibrary: [{ id: 'b1', language: 'fr' }],
+  }
+  it('says what exists already, with languages', () => {
+    const state = foundState(found)
+    assert.deepEqual(state.notes, ['In der Bibliothek (Französisch)', 'Von dir angefragt (Deutsch)', 'Schon angefragt (Englisch)'])
+    assert.equal(state.libraryId, 'b1')
+    assert.equal(state.myRequest, 4)
+  })
+  it('allows only languages without a book or request', () => {
+    assert.equal(requestable(found, 'de'), false)
+    assert.equal(requestable(found, 'fr'), false)
+    assert.equal(requestable(found, 'es'), true)
+    assert.deepEqual(foundState({ requests: [], inLibrary: [] }).notes, [])
+  })
+})
+
+describe('clock, hours and bookLanguage', () => {
+  it('formats times', () => {
+    assert.equal(clock(65), '1:05')
+    assert.equal(clock(3909), '1:05:09')
+    assert.equal(hours(43500), '12 Std. 5 Min.')
+    assert.equal(hours(2700), '45 Min.')
+  })
+  it('names the language of a book', () => {
+    assert.equal(bookLanguage('German'), 'Deutsch')
+    assert.equal(bookLanguage('fr'), 'Französisch')
+    assert.equal(bookLanguage('Klingonisch'), 'Klingonisch')
   })
 })

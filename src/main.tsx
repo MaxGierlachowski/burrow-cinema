@@ -9,6 +9,11 @@ import { getLanguage, setLanguage } from '@shared/i18n'
 import { configurePlatform } from '@shared/platform'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
 import { syncSettings } from '@shared/userSettings'
+import AudiobookDetail from '@/pages/AudiobookDetail'
+import AudiobookPlayer from '@/pages/AudiobookPlayer'
+import AudiobookRequest from '@/pages/AudiobookRequest'
+import Audiobooks from '@/pages/Audiobooks'
+import AudiobookWork from '@/pages/AudiobookWork'
 import DrawDetail from '@/pages/DrawDetail'
 import Draws from '@/pages/Draws'
 import DrawStats from '@/pages/DrawStats'
@@ -24,6 +29,7 @@ import Search from '@/pages/Search'
 import Settings from '@/pages/Settings'
 import Support from '@/pages/Support'
 import { DiscoverTitle } from '@/components/Discover'
+import { ListenProvider } from '@/lib/listen'
 import { toast } from 'sonner'
 import './index.css'
 
@@ -65,7 +71,11 @@ function Protected() {
       </div>
     )
   }
-  return <AppShell />
+  return (
+    <ListenProvider>
+      <AppShell />
+    </ListenProvider>
+  )
 }
 
 const router = createHashRouter([
@@ -80,6 +90,11 @@ const router = createHashRouter([
       { path: 'item/:id', element: <ItemDetail /> },
       { path: 'external/:source/:id', element: <ExternalDetail /> },
       { path: 'discover/tv/:id', element: <DiscoverTitle /> },
+      { path: 'audiobooks', element: <Audiobooks /> },
+      { path: 'audiobooks/player', element: <AudiobookPlayer /> },
+      { path: 'audiobooks/work/:workId', element: <AudiobookWork /> },
+      { path: 'audiobooks/request/:id', element: <AudiobookRequest /> },
+      { path: 'audiobooks/:id', element: <AudiobookDetail /> },
       { path: 'draws', element: <Draws /> },
       { path: 'draws/new', element: <NewDraw /> },
       { path: 'draws/stats', element: <DrawStats /> },

@@ -26,6 +26,38 @@ export function chapterAt(chapters: Pick<Chapter, 'start' | 'end'>[], position: 
   return position >= chapters[last].end ? last : -1
 }
 
+/** A chapter title that says something: not empty, not just a number or the name of a file. */
+const usable = (title: string | undefined) => !!title && /\p{L}/u.test(title) && !/\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i.test(title.trim())
+
+/**
+ * The chapters to list for a book: its own (untitled ones as "Kapitel N"), otherwise its tracks when there are
+ * several, otherwise none (the seek bar covers the whole book then).
+ */
+export function bookChapters(chapters: Chapter[] | undefined, tracks: TrackSpan[] | undefined): Chapter[] {
+  const label = (title: string | undefined, i: number) => (usable(title) ? title!.trim() : t`Kapitel ${i + 1}`)
+  if (chapters?.length) return chapters.map((c, i) => ({ start: c.start, end: c.end, title: label(c.title, i) }))
+  if (tracks && tracks.length > 1) return tracks.map((tr, i) => ({ start: tr.startOffset, end: tr.startOffset + tr.duration, title: t`Kapitel ${i + 1}` }))
+  return []
+}
+
+export type ChapterState = 'done' | 'current' | 'open'
+
+/** Where a chapter stands at a position: heard, the current one (with its progress from 0 to 1) or still open. */
+export function chapterState(chapter: Pick<Chapter, 'start' | 'end'>, index: number, current: number, position: number): { state: ChapterState; progress: number } {
+  if (index === current) {
+    const length = chapter.end - chapter.start
+    return { state: 'current', progress: length > 0 ? Math.min(1, Math.max(0, (position - chapter.start) / length)) : 0 }
+  }
+  return position >= chapter.end || index < current ? { state: 'done', progress: 1 } : { state: 'open', progress: 0 }
+}
+
+/** The part of the book the seek bar covers: the current chapter, or the whole book without chapters. */
+export function seekRange(chapters: Pick<Chapter, 'start' | 'end'>[], position: number, duration: number, wholeBook: boolean) {
+  const index = chapterAt(chapters, position)
+  if (wholeBook || index === -1) return { start: 0, end: duration }
+  return { start: chapters[index].start, end: chapters[index].end }
+}
+
 /** The languages Shelfarr knows (ReleaseParserService::LANGUAGES there), the same list the plugin checks. */
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: 'de', name: t('Deutsch') },
@@ -70,3 +102,59 @@ export function defaultLanguage(device: string = getLanguage()) {
 }
 
 export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code
+
+type Found = { requests: { id?: number; language: string; mine: boolean }[]; inLibrary: { id: string; language: string | null }[] }
+
+/** What already exists for a search hit: books in the library and requests, each with its language. */
+export function foundState(found: Found) {
+  const language = (code: string | null) => (code ? ` (${languageName(code)})` : '')
+  const notes = [
+    ...found.inLibrary.map((b) => t`In der Bibliothek${language(b.language)}`),
+    ...found.requests.map((r) => (r.mine ? t`Von dir angefragt${language(r.language)}` : t`Schon angefragt${language(r.language)}`)),
+  ]
+  return { notes, libraryId: found.inLibrary[0]?.id, myRequest: found.requests.find((r) => r.mine && r.id !== undefined)?.id }
+}
+
+/** Whether a language can still be requested: not in the library and not asked for yet in it. */
+export const requestable = (found: Found, language: string) =>
+  !found.requests.some((r) => r.language === language) && !found.inLibrary.some((b) => b.language === language)
+
+const WORKING = ['pending', 'searching', 'downloading', 'processing']
+/** A request Shelfarr still works on: its state is asked for again and again. */
+export const requestActive = (status: string) => WORKING.includes(status)
+/** A request that can still be cancelled. */
+export const requestCancellable = (status: string) =>
+  WORKING.includes(status) || status === 'not_found' || status === 'failed' || status === 'awaiting_purchase'
+
+/** 1:05:09 or 4:09, for durations and positions. */
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const rest = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
+}
+
+/** 12 Std. 5 Min. or 45 Min., for the length of a book. */
+export function hours(seconds: number) {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.round((seconds % 3600) / 60)
+  return h ? t`${h} Std. ${m} Min.` : t`${m} Min.`
+}
+
+/** The language of a book as Audiobookshelf has it (a code or an English name such as German), for people. */
+export function bookLanguage(value: string | undefined) {
+  if (!value) return undefined
+  const byName: Record<string, string> = {
+    german: 'de',
+    deutsch: 'de',
+    english: 'en',
+    englisch: 'en',
+    french: 'fr',
+    spanish: 'es',
+    italian: 'it',
+    dutch: 'nl',
+  }
+  const code = byName[value.toLowerCase()] ?? value
+  return LANGUAGES.some((l) => l.code === code) ? languageName(code) : value
+}

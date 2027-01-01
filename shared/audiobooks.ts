@@ -1,5 +1,6 @@
 import { authHeader, type Session } from './jellyfin'
 import { t } from './i18n'
+import type { ListenApi, ListenBook } from './listen.ts'
 import type { Chapter } from './listening.ts'
 import { emitUnauthorized } from './platform'
 import { PLUGIN_PATH, type Plugin } from './plugin'
@@ -41,6 +42,8 @@ export type AudiobookDetail = Omit<Audiobook, 'series'> & {
   year?: string
   publisher?: string
   chapters: Chapter[]
+  /** Where each audio file starts and how long it is, for books without chapters. */
+  tracks?: { startOffset: number; duration: number }[]
 }
 
 export type AudiobookPage = { items: Audiobook[]; total: number; page: number; limit: number }
@@ -204,5 +207,26 @@ export const syncPlayback = (s: Session, playbackId: string, currentTime: number
 
 export const closePlayback = (s: Session, playbackId: string, currentTime: number, timeListened: number) =>
   call<void>(s, `/sessions/${playbackId}/close`, 'POST', { currentTime, timeListened })
+
+/** The player's view of a book from the library. */
+export const listenBook = (book: AudiobookDetail): ListenBook => ({
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  cover: book.cover,
+  duration: book.duration ?? 0,
+  chapters: book.chapters,
+  tracks: book.tracks,
+  progress: book.progress,
+})
+
+/** The calls of the shared player (shared/listen.ts) for one session. */
+export const listenApi = (s: Session): ListenApi => ({
+  start: (id) => startPlayback(s, id),
+  sync: (id, time, listened) => syncPlayback(s, id, time, listened),
+  close: (id, time, listened) => closePlayback(s, id, time, listened),
+  save: (id, time) => saveProgress(s, id, time),
+  progress: async (id) => (await getAudiobook(s, id)).progress ?? null,
+})
 
 export * from './listening.ts'

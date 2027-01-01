@@ -123,7 +123,17 @@ export function SectionTitle({ children }: { children: string }) {
 }
 
 /** Header of the Auslosung stack screens: back button, title, subtitle and optional actions. */
-export function BackHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+export function BackHeader({
+  title,
+  subtitle,
+  children,
+  fallback = '/draws',
+}: {
+  title: string
+  subtitle?: string
+  children?: ReactNode
+  fallback?: Href
+}) {
   return (
     <View className="mb-4 flex-row items-start gap-3">
       <Button
@@ -131,7 +141,7 @@ export function BackHeader({ title, subtitle, children }: { title: string; subti
         size="icon-lg"
         icon={ArrowLeft}
         accessibilityLabel={t('Zurück')}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/draws'))}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
         className="-ml-3 shrink-0"
       />
       <View className="min-w-0 flex-1 pt-1">

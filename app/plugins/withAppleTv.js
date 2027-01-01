@@ -79,9 +79,13 @@ const withAppEntitlements = (config) =>
     return mod
   })
 
+// Audiobooks play on phones only: expo-audio adds the audio background mode, the Apple TV app stays without it.
 const withAppGroupKey = (config) =>
   withInfoPlist(config, (mod) => {
     mod.modResults.BurrowCinemaAppGroup = appGroup(config)
+    const modes = (mod.modResults.UIBackgroundModes ?? []).filter((mode) => mode !== 'audio')
+    if (modes.length) mod.modResults.UIBackgroundModes = modes
+    else delete mod.modResults.UIBackgroundModes
     return mod
   })
 

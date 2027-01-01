@@ -4,7 +4,7 @@
 const crypto = require('crypto')
 
 const BASE = '/BurrowCinema/Audiobooks'
-const TRACK_SECONDS = 20
+const TRACK_SECONDS = 150
 
 /** A mono 16 bit WAV with a quiet tone, different per track so a jump is audible. */
 function tone(seconds, hz, rate = 8000) {
@@ -32,18 +32,27 @@ const book = (id, poster, title, author, language, narrator, extra = {}) => ({
   id, poster, title, author, language, narrator, duration, genres: ['Klassiker'], authors: [author], narrators: [narrator],
   description: `${title} von ${author}, gelesen von ${narrator}. Gemeinfreier Text, erfundene Lesung für die Tests.`,
   chapters: [
-    { start: 0, end: 15, title: 'Erstes Kapitel' },
-    { start: 15, end: 35, title: 'Zweites Kapitel' },
-    { start: 35, end: 50, title: 'Drittes Kapitel' },
-    { start: 50, end: duration, title: 'Viertes Kapitel' },
+    { start: 0, end: 100, title: 'Erstes Kapitel' },
+    { start: 100, end: 250, title: 'Zweites Kapitel' },
+    { start: 250, end: 380, title: 'Drittes Kapitel' },
+    { start: 380, end: duration, title: 'Viertes Kapitel' },
   ],
   addedAt: Date.now() - Number(poster.slice(1)) * 86_400_000,
   ...extra,
 })
 const library = [
   book('ab-verwandlung', 'm1', 'Die Verwandlung', 'Franz Kafka', 'German', 'Lena Brandt', { year: '1915' }),
-  book('ab-alice', 'm2', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'English', 'Tom Hale', { year: '1865' }),
-  book('ab-pride', 'm3', 'Pride and Prejudice', 'Jane Austen', 'en', 'Ruth Moore', { year: '1813', subtitle: 'A Novel' }),
+  // One chapter without a title (the apps call it Kapitel 2), one book without chapters (its tracks stand in) and
+  // one with 120 chapters, for scrolling a long list.
+  book('ab-alice', 'm2', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'English', 'Tom Hale', {
+    year: '1865',
+    chapters: [{ start: 0, end: 200, title: 'Down the Rabbit-Hole' }, { start: 200, end: 330, title: '' }, { start: 330, end: duration, title: 'The Caucus-Race' }],
+  }),
+  book('ab-pride', 'm3', 'Pride and Prejudice', 'Jane Austen', 'en', 'Ruth Moore', { year: '1813', subtitle: 'A Novel', chapters: [] }),
+  book('ab-odyssee', 'm6', 'Die Odyssee', 'Homer', 'de', 'Karl Sommer', {
+    year: '1781',
+    chapters: Array.from({ length: 120 }, (_, i) => ({ start: i * 0.5, end: (i + 1) * 0.5, title: `Gesang ${Math.floor(i / 5) + 1}, Teil ${(i % 5) + 1}` })),
+  }),
   book('ab-tour', 'm4', 'Le Tour du monde en quatre-vingts jours', 'Jules Verne', 'fr', 'Paul Girard', { year: '1872', series: [{ name: 'Voyages extraordinaires', sequence: '11' }] }),
   book('ab-schimmelreiter', 'm5', 'Der Schimmelreiter', 'Theodor Storm', 'de', 'Jonas Weber', { year: '1888' }),
 ]
@@ -77,6 +86,8 @@ const releases = {
 module.exports = function createAudiobooks({ sendFile, media }) {
   const progress = {}
   const playbacks = {}
+  // Every report of a playback, for the smoke checks (GET /__report).
+  const syncs = []
 
   const statusOf = (r) => {
     if (r.cancelled) return 'cancelled'
@@ -95,6 +106,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
   })
   const detail = (b) => ({
     ...summary(b), series: b.series ?? [], description: b.description, authors: b.authors, narrators: b.narrators, genres: b.genres, year: b.year, publisher: 'Gemeinfrei', chapters: b.chapters,
+    tracks: tracks.map((_, i) => ({ startOffset: i * TRACK_SECONDS, duration: TRACK_SECONDS })),
   })
   const save = (id, currentTime, isFinished = currentTime >= duration - 1) =>
     (progress[id] = { currentTime: isFinished ? duration : currentTime, progress: isFinished ? 1 : currentTime / duration, isFinished, lastUpdate: Date.now() })
@@ -182,6 +194,7 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     if (area === 'sessions') {
       const playback = playbacks[id]
       if (!playback) return fail(404, 'Die Wiedergabe ist beendet')
+      syncs.push({ itemId: playback.itemId, part, currentTime: input.currentTime, timeListened: input.timeListened, at: Date.now() })
       save(playback.itemId, Number(input.currentTime) || 0)
       if (part === 'close') delete playbacks[id]
       return { status: 204 }
@@ -205,7 +218,9 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     return false
   }
 
-  return { answer, open }
+  const state = () => ({ progress, syncs, requests: requests.map(view) })
+
+  return { answer, open, state }
 }
 
 function sendBuffer(req, res, data, type) {

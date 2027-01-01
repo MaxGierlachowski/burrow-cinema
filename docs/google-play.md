@@ -44,6 +44,26 @@ zurückgesetzt werden.
   übertragen, wenn der Server HTTPS nutzt.
   Die Bibliothek für In-App Updates überträgt laut Google Gerätedaten und App Version an Google Play, siehe
   [Data safety](https://developer.android.com/guide/playcore/in-app-updates#data-safety).
+- **Berechtigungen für Dienste im Vordergrund** (Richtlinien und Programme → App Inhalte → Berechtigungen für Dienste
+  im Vordergrund; Google fragt danach, sobald ein Bundle mit `FOREGROUND_SERVICE_MEDIA_PLAYBACK` hochgeladen ist, das
+  bringt expo-audio für die Hörbücher mit). Genau so eintragen:
+  - Art: **Medienwiedergabe** (Media playback) ankreuzen, sonst nichts.
+  - Beschreibung: „Burrow Cinema spielt Hörbücher vom eigenen Audiobookshelf Server des Nutzers ab. Die Wiedergabe
+    läuft weiter, wenn die App im Hintergrund ist oder das Display gesperrt ist, und lässt sich über die
+    Medienbenachrichtigung und den Sperrbildschirm steuern (Pause, 30 Sekunden vor und zurück). Der Dienst startet erst,
+    wenn der Nutzer im Player auf Abspielen tippt, und endet, wenn er das Hörbuch schließt.“
+  - Englisch, falls gefragt: “Burrow Cinema plays audiobooks from the user's own Audiobookshelf server. Playback
+    continues while the app is in the background or the screen is locked and is controlled from the media notification
+    and the lock screen (pause, 30 seconds back and forward). The service starts only when the user taps play in the
+    player and ends when they close the audiobook.”
+  - Auswirkung für den Nutzer, wenn die Aufgabe unterbrochen oder verschoben würde: „Das Hörbuch bricht ab, sobald
+    das Display ausgeht oder eine andere App geöffnet wird.“
+  - Video: ein kurzes Bildschirmvideo (YouTube, nicht gelistet, oder Google Drive mit Freigabe für jeden mit dem
+    Link): in der Demo oder am eigenen Server ein Hörbuch starten, Home drücken, Benachrichtigung aufziehen und dort
+    pausieren und fortsetzen, Display sperren und auf dem Sperrbildschirm steuern. Ohne Zugangsdaten prüfbar ist es nur,
+    wenn das Video das zeigt; die Demo hat keine Hörbücher.
+  Die App fragt weder nach dem Mikrofon noch nimmt sie auf (`microphonePermission`, `recordAudioAndroid` und
+  `enableBackgroundRecording` stehen in `app/app.json` auf `false`).
 - **Altersfreigabe**: Fragebogen ausfüllen; die App zeigt Inhalte des eigenen Servers, keine eigenen Inhalte.
 - **Zielgruppe**: ab 18 (Medieninhalte des eigenen Servers).
 - **Android TV**: Unter Einstellungen → Erweiterte Einstellungen → Formfaktoren Android TV hinzufügen. Banner

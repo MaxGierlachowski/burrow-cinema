@@ -247,7 +247,7 @@ def step(title):
 
 # ---------------------------------------------------------------- phone flow
 
-TABS = ['Bibliothek', 'Entdecken', 'Auslosung', 'Ordner', 'Downloads']
+TABS = ['Bibliothek', 'Entdecken', 'Hörbücher', 'Ordner', 'Downloads']
 TAB_BAR = 'Downloads'  # the last tab label; visible whenever the tab bar is
 
 
@@ -542,11 +542,22 @@ def swipe_cards():
     to_tabs()
 
 
+def starts(prefix, found=None):
+    """Nodes whose text or description starts with the prefix (labels that carry a count or a state)."""
+    return [n for n in (nodes() if found is None else found) if label(n).startswith(prefix)]
+
+
 def draw():
-    """Diana's draw in the Jellyfin plugin (mock-plugin.cjs): open it from the tab and swipe through both titles."""
-    tap_text('Auslosung', last=True)
-    if not check('draw: Kinoabend is listed', wait_for('Kinoabend', 15), str(texts()[:12])):
+    """Diana's draw in the Jellyfin plugin (mock-plugin.cjs): Auslosung is a button in Entdecken now; open it, swipe
+    through both titles and come back to Entdecken."""
+    open_search()
+    button = starts('Auslosung')
+    if not check('draw: Entdecken has the Auslosung button', button, str(texts()[:12])):
         return
+    check('draw: the button counts the open draw', starts('Auslosung, 1 offen'), str([label(n) for n in button]), must=False)
+    tap(button[0])
+    if not check('draw: Kinoabend is listed', wait_for('Kinoabend', 15), str(texts()[:12])):
+        return to_tabs()
     step('draw')
     tap_text('Kinoabend')
     if check('draw: a card shows', wait_for('Will ich sehen', 15), str(texts()[:12])):
@@ -555,6 +566,168 @@ def draw():
         time.sleep(2)
         tap_text('Will ich sehen')
         check('draw: all titles are rated', wait_for('Alles bewertet', 10), str(texts()[:12]))
+    for _ in range(4):
+        if find(TAB_BAR):
+            break
+        key('KEYCODE_BACK', pause=2)
+    check('draw: back leads to Entdecken', wait_for_any(['Neu, beliebt und passend zu dir', 'Für dich ausgesucht'], 5), str(texts()[:12]))
+    to_tabs()
+
+
+# ---------------------------------------------------------------- audiobooks (mock-audiobooks.cjs)
+
+BOOK = 'ab-verwandlung'
+
+
+def book_time(r=None):
+    """Where the mock has Die Verwandlung (seconds), from the last report of the app."""
+    entry = (r or report()).get('audiobooks', {}).get('progress', {}).get(BOOK)
+    return entry['currentTime'] if entry else None
+
+
+def book_syncs(r=None):
+    return [e for e in (r or report()).get('audiobooks', {}).get('syncs', []) if e['itemId'] == BOOK]
+
+
+def audiobook_search(term):
+    field = next((n for n in nodes() if n.get('class') == 'android.widget.EditText'), None)
+    if not check(f'audiobooks: search field for {term}', field is not None):
+        return False
+    tap(field)
+    time.sleep(0.5)
+    sh('input', 'keyevent', 'KEYCODE_MOVE_END')
+    for _ in range(20):
+        sh('input', 'keyevent', 'KEYCODE_DEL')
+    sh('input', 'text', term)
+    time.sleep(3)
+    hide_keyboard()
+    return True
+
+
+def media_session_playing():
+    """Android's media session of the app (lock screen and notification) says PLAYING (state 3)."""
+    dump = sh('dumpsys', 'media_session')
+    ours = dump[dump.find(PKG):] if PKG in dump else ''
+    return 'state=3' in ours[:3000]
+
+
+def audiobooks():
+    """The Hörbücher tab against the mock plugin: search in both places, request in a language, listen, lock the
+    screen, jump through the chapter list in the player and on the details page, and resume after a restart."""
+    step('audiobooks')
+    tap_text('Hörbücher', last=True)
+    if not check('audiobooks: tab shows the library', wait_for('Bibliothek', 15), str(texts()[:15])):
+        return
+    check('audiobooks: own requests listed', wait_for('Meine Anfragen', 10), str(texts()[:15]))
+    shot('audiobooks-tab')
+
+    # One search, two answers: Die Verwandlung is in the library and Shelfarr knows it too.
+    if audiobook_search('Verwandlung'):
+        found = nodes()
+        check('audiobooks: search shows the library', find('In deiner Bibliothek', found), str(texts(found)[:20]))
+        check('audiobooks: search shows what to request', find('Zum Anfragen', found), str(texts(found)[:20]))
+        check('audiobooks: a hit in the library says so', starts('In der Bibliothek', found), str(texts(found)[:20]))
+        shot('audiobooks-search')
+
+    # Request Frankenstein in English.
+    if audiobook_search('Frankenstein'):
+        # The search field holds the same word: take the hit, whose label goes on with the author.
+        hit = starts('Frankenstein,')
+        if check('audiobooks: Shelfarr finds Frankenstein', hit, str(texts()[:20])):
+            tap(hit[0])
+            if check('audiobooks: request page offers the languages', wait_for('Englisch', 10), str(texts()[:20])):
+                tap_text('Englisch')
+                time.sleep(1)
+                shot('audiobooks-request')
+                tap_text('Anfragen', last=True)
+                requested = wait_report(lambda r: [x for x in r.get('audiobooks', {}).get('requests', []) if x['title'] == 'Frankenstein'], 10)
+                check('audiobooks: request sent in English', requested and requested[0]['language'] == 'en', str(requested))
+                check('audiobooks: the request shows its state', wait_for_any(['Angefragt', 'Wird gesucht', 'Wird geladen', 'Anfrage abbrechen'], 10), str(texts()[:20]))
+    to_tabs()
+
+    # Listen: details, Anhören, the full screen player.
+    tap_text('Hörbücher', last=True)
+    time.sleep(2)
+    audiobook_search('Verwandlung')
+    hit = [n for n in starts('Die Verwandlung') if n.get('clickable') == 'true'] or starts('Die Verwandlung')
+    if not check('audiobooks: Die Verwandlung in the library', hit, str(texts()[:20])):
+        return to_tabs()
+    tap(hit[0])
+    if not check('audiobooks: details offer Anhören', wait_for('Anhören', 15), str(texts()[:20])):
+        return to_tabs()
+    check('audiobooks: details list the chapters', starts('Kapitel 1: Erstes Kapitel'), str(texts()[:30]))
+    shot('audiobooks-details')
+    since = int(time.time() * 1000)
+    tap_text('Anhören')
+    started = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since], 25)
+    check('audiobooks: playback reports its position', started, str(book_syncs()[-3:]))
+    check('audiobooks: player shows the chapter', wait_for_any(['Kapitel 1: Erstes Kapitel', 'Kapitel 2: Zweites Kapitel'], 10), str(texts()[:20]))
+    shot('audiobooks-player')
+
+    # The chapter list of the player: jump to the third chapter (250 s), across the border of the second track (300 s).
+    chapter = starts('Aktuelles Kapitel')
+    if check('audiobooks: player opens the chapter list', chapter, str(texts()[:20])):
+        tap(chapter[0])
+        row = next(iter(starts('Kapitel 3: Drittes Kapitel')), None) if wait_for_any(['Kapitel (4)'], 8) else None
+        if check('audiobooks: chapter list has Drittes Kapitel', row is not None, str(texts()[:20])):
+            shot('audiobooks-player-chapters')
+            tap(row)
+            jumped = wait_report(lambda r: (book_time(r) or 0) >= 245, 20)
+            check('audiobooks: chapter jump across tracks reported', jumped, str(book_time()))
+            check('audiobooks: player follows the chapter', wait_for('Kapitel 3: Drittes Kapitel', 10), str(texts()[:20]))
+
+    # Lock the screen: the book keeps playing and reporting, the lock screen has its controls.
+    before = book_time() or 0
+    sh('input', 'keyevent', 'KEYCODE_SLEEP')
+    time.sleep(10)
+    check('audiobooks: lock screen media session plays', media_session_playing(), must=False)
+    check('audiobooks: keeps playing while locked', wait_report(lambda r: (book_time(r) or 0) > before + 5, 20), f'{before} -> {book_time()}')
+    sh('input', 'keyevent', 'KEYCODE_WAKEUP')
+    time.sleep(1)
+    sh('wm', 'dismiss-keyguard')
+    time.sleep(2)
+
+    # Home: background, still playing; then pause with the media key.
+    before = book_time() or 0
+    key('KEYCODE_HOME', pause=2)
+    check('audiobooks: keeps playing in the background', wait_report(lambda r: (book_time(r) or 0) > before + 5, 30), f'{before} -> {book_time()}')
+    key('KEYCODE_MEDIA_PAUSE', pause=3)
+    paused_at = book_time() or 0
+    time.sleep(17)
+    check('audiobooks: media key pauses', (book_time() or 0) - paused_at < 3, f'{paused_at} -> {book_time()}', must=False)
+
+    # Restart: the position survives and Weiterhören leads back to it.
+    saved = book_time() or 0
+    sh('am', 'force-stop', PKG)
+    sh('monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    check('audiobooks: app back after restart', wait_for(TAB_BAR, 30))
+    tap_text('Hörbücher', last=True)
+    check('audiobooks: Weiterhören after restart', wait_for('Weiterhören', 15), str(texts()[:20]))
+    hit = [n for n in starts('Die Verwandlung') if n.get('clickable') == 'true'] or starts('Die Verwandlung')
+    if check('audiobooks: the book is in Weiterhören', hit, str(texts()[:20])):
+        tap(hit[0])
+        check('audiobooks: details offer Weiterhören', wait_for('Weiterhören', 15), str(texts()[:20]))
+        check('audiobooks: progress kept after restart', saved > 30 and abs((book_time() or 0) - saved) < 3, f'{saved} -> {book_time()}')
+
+        # Tap a chapter on the details page: it plays from that chapter's start.
+        row = None
+        for _ in range(4):
+            row = next(iter(starts('Kapitel 2: Zweites Kapitel')), None)
+            if row is not None:
+                break
+            swipe(up=True)
+        if check('audiobooks: details list Zweites Kapitel', row is not None, str(texts()[:30])):
+            since = int(time.time() * 1000)
+            tap(row)
+            at = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since and 99 <= (e['currentTime'] or 0) <= 160], 25)
+            check('audiobooks: chapter tap plays from its start', at, str(book_syncs()[-3:]))
+            shot('audiobooks-details-chapters')
+        close = starts('Hörbuch schließen')
+        if check('audiobooks: mini player shows', close, str(texts()[:20])):
+            tap(close[0])
+            check('audiobooks: close reported', wait_report(lambda r: [e for e in book_syncs(r) if e['part'] == 'close'], 15), str(book_syncs()[-3:]))
+    if not [e for e in book_syncs() if e['part'] == 'close']:  # a book left playing keeps the screen busy for the next steps
+        key('KEYCODE_MEDIA_PAUSE', pause=2)
     to_tabs()
 
 
@@ -1144,6 +1317,7 @@ if __name__ == '__main__':
     discover()
     swipe_cards()
     draw()
+    audiobooks()
     folder_sheets()
     home_rows()
     genre_filter()
