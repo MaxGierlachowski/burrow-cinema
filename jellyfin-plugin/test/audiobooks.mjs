@@ -39,7 +39,7 @@ async function fakeShelfarr() {
     if (url.pathname === '/api/v1/requests') return send({ requests: [] })
     if (url.pathname !== '/api/v1/search') return send({ errors: ['Not found'] }, 404)
     const q = url.searchParams.get('q') ?? ''
-    send({ results: /leuchtturm/i.test(q) ? GUIDES : /nebel/i.test(q) ? HARBOUR : [] })
+    send({ results: /leuchtturm/i.test(q) ? GUIDES : /nebel|sand/i.test(q) ? HARBOUR : [] })
   }).listen(0, '0.0.0.0')
   await new Promise((resolve) => server.once('listening', resolve))
   return server
@@ -164,7 +164,8 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
       const harbour = await order('Nebelhafen')
       ok(ids(harbour) === '83 84 82 81', `subtitles and volumes next, then fewer extra words (${ids(harbour)})`)
       ok(ids(await order('Nebel')) === '81 82 83 84', 'the start of a title keeps Shelfarr\'s order')
-      ok(ids(await order('Ole Sand')) === '83 84 81 82', 'an author search puts that author first, in Shelfarr\'s order')
+      const author = ids(await order('Ole Sand'))
+      ok(author === '83 84 81 82', `an author search puts that author first, in Shelfarr's order (${author})`)
     } finally {
       fake.close()
     }
