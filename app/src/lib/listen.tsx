@@ -47,7 +47,10 @@ export function ListenProvider({ children }: { children: ReactNode }) {
     void listener.flushPending()
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background') listener.background()
-      if (state === 'active') void listener.flushPending()
+      if (state === 'active') {
+        void listener.flushPending()
+        listener.foreground()
+      }
     })
     return () => {
       subscription.remove()

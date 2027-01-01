@@ -38,7 +38,7 @@ export function MiniPlayer() {
   const chapter = book.chapters[chapterAt(book.chapters, state.position)]
   const castBar = cast?.current ? CAST_BAR : 0
   const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + updateBanner + castBar + 8
-  const error = state.phase === 'error'
+  const error = !!state.error
 
   return (
     <View className="absolute inset-x-3" style={{ bottom }}>
@@ -68,7 +68,7 @@ export function MiniPlayer() {
               <ActivityIndicator color={colors.foreground} />
             </View>
           ) : (
-            !error && (
+            state.phase === 'ready' && (
               <Button
                 variant="ghost"
                 size="icon"

@@ -147,7 +147,7 @@ export default function AudiobookPlayer() {
             </Text>
           </Pressable>
         )}
-        {state.phase === 'error' && (
+        {!!state.error && (
           <Text accessibilityLiveRegion="assertive" className="text-sm text-destructive">
             {state.error}
           </Text>

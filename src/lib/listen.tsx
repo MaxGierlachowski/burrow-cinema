@@ -31,8 +31,11 @@ export function ListenProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!listener) return
     void listener.flushPending()
-    const hidden = () => document.visibilityState === 'hidden' && listener.background()
-    const online = () => void listener.flushPending()
+    const hidden = () => (document.visibilityState === 'hidden' ? listener.background() : listener.foreground())
+    const online = () => {
+      void listener.flushPending()
+      listener.foreground()
+    }
     const leave = () => listener.background()
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('online', online)
