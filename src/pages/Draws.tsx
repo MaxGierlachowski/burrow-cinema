@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, Plus } from 'lucide-react'
+import { ArrowLeft, BarChart3, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { BurrowMark } from '@/components/BurrowMark'
@@ -52,6 +52,15 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
   )
 }
 
+// The Auslosung opens from Entdecken, so its way back leads there.
+const back = (
+  <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
+    <Link to="/search">
+      <ArrowLeft /> Entdecken
+    </Link>
+  </Button>
+)
+
 export default function Draws() {
   const session = useSession()
   const available = !!dataServer()
@@ -61,6 +70,7 @@ export default function Draws() {
   if (!available) {
     return (
       <Page>
+        {back}
         <PageHeader title="Auslosung" />
         <EmptyState
           icon={BurrowMark}
@@ -75,6 +85,7 @@ export default function Draws() {
 
   return (
     <Page>
+      {back}
       <PageHeader title="Auslosung" subtitle="Swipen und gemeinsam entscheiden">
         <div className="flex gap-2">
           <Button asChild size="icon-lg" variant="secondary" aria-label="Statistik">

@@ -369,12 +369,12 @@ export class Listener {
     const book = this.state.book
     if (!playback || !book) return
     const target = Math.min(Math.max(0, position), Math.max(0, book.duration - 0.5))
-    const spot = trackAt(playback.tracks, target)
-    this.deps.engine.seek(spot)
+    // Everything is set before the engine moves: an engine may report the new place right inside seek().
+    const undo = jump ? { position: this.state.position, until: this.deps.now() + UNDO_FOR } : this.state.undo
     this.last = null
     this.expect = { position: target, until: this.deps.now() + 1500 }
-    const undo = jump ? { position: this.state.position, until: this.deps.now() + UNDO_FOR } : this.state.undo
     this.set({ position: target, undo })
+    this.deps.engine.seek(trackAt(playback.tracks, target))
     void this.report()
   }
 

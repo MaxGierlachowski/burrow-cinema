@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Dices } from 'lucide-react-native'
 import { View } from 'react-native'
-import { DRAW_FRESH, dataServer, listDraws } from '@shared/draws'
+import { DRAW_FRESH, dataServer, listDraws, openDraws } from '@shared/draws'
 import { useSession } from '@shared/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -21,9 +21,7 @@ export function DrawsButton() {
     ...DRAW_FRESH,
     refetchInterval: 60_000,
   })
-  const open = draws.filter(
-    (d) => d.status === 'running' && (d.participants.find((p) => p.id === session.userId)?.swiped ?? 0) < d.itemCount,
-  ).length
+  const open = openDraws(draws, session.userId)
   return (
     <Button
       variant="secondary"

@@ -2,10 +2,10 @@ import { useSegments } from 'expo-router'
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { AppState } from 'react-native'
 import { toast } from 'sonner-native'
-import { audiobooksSetUp, clock, listenApi, type AudiobookDetail } from '@shared/audiobooks'
+import { audiobooksSetUp, clock, listenApi } from '@shared/audiobooks'
 import { useAuth } from '@shared/hooks/useAuth'
 import { useListenState } from '@shared/hooks/useListenState'
-import { Listener, UNDO_FOR, type ListenBook } from '@shared/listen'
+import { Listener, UNDO_FOR } from '@shared/listen'
 import { t } from '@shared/i18n'
 import { load, save } from '@shared/storage'
 import { getPlugin } from '@shared/userSettings'
@@ -87,14 +87,4 @@ export function useListen() {
   return { listener, state: useListenState(listener) }
 }
 
-/** The player's view of a book from the library. */
-export const listenBook = (book: AudiobookDetail): ListenBook => ({
-  id: book.id,
-  title: book.title,
-  author: book.author,
-  cover: book.cover,
-  duration: book.duration ?? 0,
-  chapters: book.chapters,
-  tracks: book.tracks,
-  progress: book.progress,
-})
+export { listenBook } from '@shared/audiobooks'

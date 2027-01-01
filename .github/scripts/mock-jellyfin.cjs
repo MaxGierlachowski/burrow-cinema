@@ -830,4 +830,4 @@ http
       }
     })
   })
-  .listen(8096, '0.0.0.0', () => console.log(`mock jellyfin on 8096, media from ${MEDIA}`))
+  .listen(8096, process.env.MOCK_HOST || '0.0.0.0', () => console.log(`mock jellyfin on 8096, media from ${MEDIA}`))

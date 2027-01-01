@@ -1,12 +1,16 @@
-import { Compass, Dices, Download, Film, FolderHeart, Settings } from 'lucide-react'
+import { Compass, Download, Film, FolderHeart, Headphones, Settings } from 'lucide-react'
 import { NavLink, Outlet, ScrollRestoration } from 'react-router'
+import { MiniPlayer } from '@/components/audiobooks/MiniPlayer'
+import { useListen } from '@/lib/listen'
 import { cn } from '@/lib/utils'
+import { useAudiobooksSetUp } from '@shared/hooks/useAudiobooks'
 import { BurrowMark } from './BurrowMark'
 
+// The Auslosung has no tab any more: it is a button in Entdecken. Hörbücher shows only where they are set up.
 const NAV = [
   { to: '/', label: 'Bibliothek', icon: Film },
   { to: '/search', label: 'Entdecken', icon: Compass },
-  { to: '/draws', label: 'Auslosung', icon: Dices },
+  { to: '/audiobooks', label: 'Hörbücher', icon: Headphones },
   { to: '/folders', label: 'Ordner', icon: FolderHeart },
   { to: '/downloads', label: 'Downloads', icon: Download },
 ]
@@ -24,8 +28,11 @@ export function Logo({ className }: { className?: string }) {
 }
 
 export function AppShell() {
+  const setUp = useAudiobooksSetUp()
+  const nav = NAV.filter((n) => n.to !== '/audiobooks' || setUp.library || setUp.requests)
+  const playing = !!useListen().state.book
   return (
-    <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className={cn('min-h-dvh', playing ? 'pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0')}>
       <header className="sticky top-0 z-40 border-b bg-background/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center px-4">
           <NavLink to="/">
@@ -42,7 +49,7 @@ export function AppShell() {
             <Settings className="size-5" />
           </NavLink>
           <nav className="ml-auto hidden gap-1 md:flex">
-            {[...NAV, SETTINGS].map(({ to, label, icon: Icon }) => (
+            {[...nav, SETTINGS].map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -67,8 +74,8 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-        <div className="grid grid-cols-5">
-          {NAV.map(({ to, label, icon: Icon }) => (
+        <div className={cn('grid', nav.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}>
+          {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -86,6 +93,7 @@ export function AppShell() {
           ))}
         </div>
       </nav>
+      <MiniPlayer />
       <ScrollRestoration />
     </div>
   )

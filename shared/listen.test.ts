@@ -6,7 +6,6 @@ import {
   Listener,
   newerLocal,
   resumeAt,
-  SYNC_EVERY,
   type EngineStatus,
   type ListenBook,
   type ListenEngine,
@@ -44,7 +43,7 @@ class HttpError extends Error {
 }
 const offline = () => new TypeError('Network request failed')
 
-function setup({ progress = null as Progress | null, serverTime = 0, storage = new Map<string, unknown>() } = {}) {
+function setup({ progress = null as Progress | null, serverTime = 0, storage = new Map<string, unknown>(), reportOnSeek = false } = {}) {
   let now = 1_000_000
   let ids = 0
   const calls: { kind: string; args: unknown[] }[] = []
@@ -82,7 +81,11 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
     },
     play: () => void (engine.playing = true),
     pause: () => void (engine.playing = false),
-    seek: (at) => void engine.seeks.push(at),
+    seek: (at) => {
+      engine.seeks.push(at)
+      // Like the browser's audio element: the new place is reported right away, inside seek().
+      if (reportOnSeek) listener.status({ ...at, playing: engine.playing })
+    },
     setRate: () => undefined,
     setLockScreen: (lock) => void engine.lockScreen.push(lock.title),
     unload: () => undefined,
@@ -196,6 +199,16 @@ describe('Listener', () => {
     assert.equal(t.listener.getState().book!.chapters[2].title, 'Kapitel 3')
     for (let i = 0; i < 12; i++) await t.tick(500)
     assert.deepEqual(t.engine.lockScreen, ['Zwei', 'Kapitel 3'])
+  })
+
+  it('keeps the place before a jump when the engine reports the new one inside seek', async () => {
+    const t = setup({ serverTime: 20, reportOnSeek: true })
+    await t.listener.open(book({ currentTime: 20, progress: 0.1, isFinished: false, lastUpdate: 1 }))
+    t.listener.jumpToChapter(2)
+    assert.equal(t.listener.getState().position, 150)
+    assert.equal(t.listener.getState().undo?.position, 20)
+    t.listener.undoJump()
+    assert.equal(t.listener.getState().position, 20)
   })
 
   it('jumps to a chapter across tracks and back, and the jump can be undone', async () => {

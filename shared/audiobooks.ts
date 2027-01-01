@@ -1,6 +1,6 @@
 import { authHeader, type Session } from './jellyfin'
 import { t } from './i18n'
-import type { ListenApi } from './listen.ts'
+import type { ListenApi, ListenBook } from './listen.ts'
 import type { Chapter } from './listening.ts'
 import { emitUnauthorized } from './platform'
 import { PLUGIN_PATH, type Plugin } from './plugin'
@@ -207,6 +207,18 @@ export const syncPlayback = (s: Session, playbackId: string, currentTime: number
 
 export const closePlayback = (s: Session, playbackId: string, currentTime: number, timeListened: number) =>
   call<void>(s, `/sessions/${playbackId}/close`, 'POST', { currentTime, timeListened })
+
+/** The player's view of a book from the library. */
+export const listenBook = (book: AudiobookDetail): ListenBook => ({
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  cover: book.cover,
+  duration: book.duration ?? 0,
+  chapters: book.chapters,
+  tracks: book.tracks,
+  progress: book.progress,
+})
 
 /** The calls of the shared player (shared/listen.ts) for one session. */
 export const listenApi = (s: Session): ListenApi => ({

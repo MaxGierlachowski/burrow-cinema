@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { Page } from '@/components/AppShell'
 import { BurrowMark } from '@/components/BurrowMark'
 import { DiscoverSection } from '@/components/Discover'
+import { DrawsButton } from '@/components/DrawsButton'
 import { EmptyState } from '@/components/EmptyState'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
 import { ArrStatusBadge } from '@/components/ArrStatus'
@@ -84,16 +85,19 @@ export default function Search() {
 
   return (
     <Page>
-      <div className="relative">
-        <SearchIcon className="absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          type="search"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Filme und Serien suchen"
-          className="h-12 rounded-xl pl-11 text-base"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <SearchIcon className="absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            type="search"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Filme und Serien suchen"
+            className="h-12 rounded-xl pl-11 text-base"
+          />
+        </div>
+        <DrawsButton />
       </div>
 
       {!searching && <DiscoverSection />}
