@@ -102,11 +102,11 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
     /// <summary>Audiobookshelf knows the entry but its files are gone (isMissing) or unreadable (isInvalid).</summary>
     public static bool IsMissing(JsonNode item) => item["isMissing"]?.GetValueKind() == System.Text.Json.JsonValueKind.True || item["isInvalid"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
 
-    /// <summary>Books that are only an ebook have no audio files.</summary>
+    /// <summary>Books that are only an ebook have no audio files. A book whose files are gone counts, it is listed as missing.</summary>
     public static bool HasAudio(JsonNode item)
     {
         var media = item["media"];
-        return Upstream.Number(media?["numAudioFiles"]) > 0 || Upstream.Number(media?["numTracks"]) > 0
+        return IsMissing(item) || Upstream.Number(media?["numAudioFiles"]) > 0 || Upstream.Number(media?["numTracks"]) > 0
             || media?["tracks"] is JsonArray { Count: > 0 } || media?["audioFiles"] is JsonArray { Count: > 0 };
     }
 
