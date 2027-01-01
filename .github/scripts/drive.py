@@ -631,7 +631,8 @@ def audiobooks():
 
     # Request Frankenstein in English.
     if audiobook_search('Frankenstein'):
-        hit = starts('Frankenstein')
+        # The search field holds the same word: take the hit, whose label goes on with the author.
+        hit = starts('Frankenstein,')
         if check('audiobooks: Shelfarr finds Frankenstein', hit, str(texts()[:20])):
             tap(hit[0])
             if check('audiobooks: request page offers the languages', wait_for('Englisch', 10), str(texts()[:20])):
@@ -663,7 +664,7 @@ def audiobooks():
     check('audiobooks: player shows the chapter', wait_for_any(['Kapitel 1: Erstes Kapitel', 'Kapitel 2: Zweites Kapitel'], 10), str(texts()[:20]))
     shot('audiobooks-player')
 
-    # The chapter list of the player: jump to the third chapter, across the border of the first track (20 s).
+    # The chapter list of the player: jump to the third chapter (250 s), across the border of the second track (300 s).
     chapter = starts('Aktuelles Kapitel')
     if check('audiobooks: player opens the chapter list', chapter, str(texts()[:20])):
         tap(chapter[0])
@@ -671,14 +672,14 @@ def audiobooks():
         if check('audiobooks: chapter list has Drittes Kapitel', row is not None, str(texts()[:20])):
             shot('audiobooks-player-chapters')
             tap(row)
-            jumped = wait_report(lambda r: (book_time(r) or 0) >= 35, 20)
+            jumped = wait_report(lambda r: (book_time(r) or 0) >= 245, 20)
             check('audiobooks: chapter jump across tracks reported', jumped, str(book_time()))
             check('audiobooks: player follows the chapter', wait_for('Kapitel 3: Drittes Kapitel', 10), str(texts()[:20]))
 
     # Lock the screen: the book keeps playing and reporting, the lock screen has its controls.
     before = book_time() or 0
     sh('input', 'keyevent', 'KEYCODE_SLEEP')
-    time.sleep(25)
+    time.sleep(10)
     check('audiobooks: lock screen media session plays', media_session_playing(), must=False)
     check('audiobooks: keeps playing while locked', wait_report(lambda r: (book_time(r) or 0) > before + 5, 20), f'{before} -> {book_time()}')
     sh('input', 'keyevent', 'KEYCODE_WAKEUP')
@@ -692,7 +693,7 @@ def audiobooks():
     check('audiobooks: keeps playing in the background', wait_report(lambda r: (book_time(r) or 0) > before + 5, 30), f'{before} -> {book_time()}')
     key('KEYCODE_MEDIA_PAUSE', pause=3)
     paused_at = book_time() or 0
-    time.sleep(20)
+    time.sleep(17)
     check('audiobooks: media key pauses', (book_time() or 0) - paused_at < 3, f'{paused_at} -> {book_time()}', must=False)
 
     # Restart: the position survives and Weiterhören leads back to it.
@@ -718,7 +719,7 @@ def audiobooks():
         if check('audiobooks: details list Zweites Kapitel', row is not None, str(texts()[:30])):
             since = int(time.time() * 1000)
             tap(row)
-            at = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since and 14 <= (e['currentTime'] or 0) <= 30], 25)
+            at = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since and 99 <= (e['currentTime'] or 0) <= 160], 25)
             check('audiobooks: chapter tap plays from its start', at, str(book_syncs()[-3:]))
             shot('audiobooks-details-chapters')
         close = starts('Hörbuch schließen')

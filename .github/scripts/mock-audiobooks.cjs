@@ -4,7 +4,7 @@
 const crypto = require('crypto')
 
 const BASE = '/BurrowCinema/Audiobooks'
-const TRACK_SECONDS = 20
+const TRACK_SECONDS = 150
 
 /** A mono 16 bit WAV with a quiet tone, different per track so a jump is audible. */
 function tone(seconds, hz, rate = 8000) {
@@ -32,10 +32,10 @@ const book = (id, poster, title, author, language, narrator, extra = {}) => ({
   id, poster, title, author, language, narrator, duration, genres: ['Klassiker'], authors: [author], narrators: [narrator],
   description: `${title} von ${author}, gelesen von ${narrator}. Gemeinfreier Text, erfundene Lesung für die Tests.`,
   chapters: [
-    { start: 0, end: 15, title: 'Erstes Kapitel' },
-    { start: 15, end: 35, title: 'Zweites Kapitel' },
-    { start: 35, end: 50, title: 'Drittes Kapitel' },
-    { start: 50, end: duration, title: 'Viertes Kapitel' },
+    { start: 0, end: 100, title: 'Erstes Kapitel' },
+    { start: 100, end: 250, title: 'Zweites Kapitel' },
+    { start: 250, end: 380, title: 'Drittes Kapitel' },
+    { start: 380, end: duration, title: 'Viertes Kapitel' },
   ],
   addedAt: Date.now() - Number(poster.slice(1)) * 86_400_000,
   ...extra,
@@ -46,7 +46,7 @@ const library = [
   // one with 120 chapters, for scrolling a long list.
   book('ab-alice', 'm2', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'English', 'Tom Hale', {
     year: '1865',
-    chapters: [{ start: 0, end: 25, title: 'Down the Rabbit-Hole' }, { start: 25, end: 45, title: '' }, { start: 45, end: duration, title: 'The Caucus-Race' }],
+    chapters: [{ start: 0, end: 200, title: 'Down the Rabbit-Hole' }, { start: 200, end: 330, title: '' }, { start: 330, end: duration, title: 'The Caucus-Race' }],
   }),
   book('ab-pride', 'm3', 'Pride and Prejudice', 'Jane Austen', 'en', 'Ruth Moore', { year: '1813', subtitle: 'A Novel', chapters: [] }),
   book('ab-odyssee', 'm6', 'Die Odyssee', 'Homer', 'de', 'Karl Sommer', {
