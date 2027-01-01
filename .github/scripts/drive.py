@@ -653,9 +653,14 @@ def audiobooks():
                 if check('audiobooks: known recordings for the language', recordings, str(texts()[:30])):
                     check('audiobooks: recordings name the narrator', starts('Gelesen von Tom Hale'), str(texts()[:30]))
                     shot('audiobooks-hit-recordings')
-                for _ in range(3):
+                # The request button sits right above the recordings; the header title of the same name is not clickable.
+                button = []
+                for _ in range(6):
+                    button = [n for n in find('Anfragen') if n.get('clickable') == 'true']
+                    if button:
+                        break
                     swipe(up=False)
-                tap_text('Anfragen', last=True)
+                tap(button[-1]) if button else tap_text('Anfragen', last=True)
                 requested = wait_report(lambda r: [x for x in r.get('audiobooks', {}).get('requests', []) if x['title'] == 'Frankenstein'], 10)
                 check('audiobooks: request sent in English', requested and requested[0]['language'] == 'en', str(requested))
                 check('audiobooks: the request shows its state', wait_for_any(['Angefragt', 'Wird gesucht', 'Wird geladen', 'Anfrage abbrechen'], 10), str(texts()[:20]))
