@@ -63,17 +63,34 @@ const library = [
   book('ab-sandmann', 'm0', 'Der Sandmann', 'E. T. A. Hoffmann', 'de', 'Lena Brandt', { year: '1816', missing: true }),
 ]
 
-/** What Shelfarr finds. Each entry knows only work data; requests and the library are added per answer. */
+/**
+ * What Shelfarr finds, already as the plugin answers: sources, publishers, equal entries folded. Frankenstein comes
+ * three times, like real searches for a classic: with author and cover, once without an author, once from another source.
+ */
+const OL = (id) => ({ name: 'Open Library', url: `https://openlibrary.org/works/${id}` })
 const catalog = [
-  { workId: 'ol:OL1W', title: 'Die Verwandlung', author: 'Franz Kafka', year: 1915, cover: null },
-  { workId: 'ol:OL2W', title: 'Der Schimmelreiter', author: 'Theodor Storm', year: 1888, cover: null },
-  { workId: 'ol:OL3W', title: 'Effi Briest', author: 'Theodor Fontane', year: 1896, cover: null },
-  { workId: 'ol:OL4W', title: 'Moby Dick', author: 'Herman Melville', year: 1851, cover: null },
-  { workId: 'ol:OL5W', title: 'Frankenstein', author: 'Mary Shelley', year: 1818, cover: null },
-  { workId: 'ol:OL6W', title: 'Die Leiden des jungen Werthers', author: 'Johann Wolfgang von Goethe', year: 1774, cover: null },
-  { workId: 'ol:OL8W', title: 'Der Sandmann', author: 'E. T. A. Hoffmann', year: 1816, cover: null },
-  { workId: 'ol:OL7W', title: 'Twenty Thousand Leagues Under the Seas', author: 'Jules Verne', year: 1870, cover: null, series: 'Voyages extraordinaires', seriesPosition: '6' },
+  { workId: 'ol:OL1W', title: 'Die Verwandlung', author: 'Franz Kafka', year: 1915, cover: null, sources: [OL('OL1W')] },
+  { workId: 'ol:OL2W', title: 'Der Schimmelreiter', author: 'Theodor Storm', year: 1888, cover: null, sources: [OL('OL2W')] },
+  { workId: 'ol:OL3W', title: 'Effi Briest', author: 'Theodor Fontane', year: 1896, cover: null, publishers: ['Gemeinfrei Verlag'], sources: [OL('OL3W')] },
+  { workId: 'ol:OL4W', title: 'Moby Dick', author: 'Herman Melville', year: 1851, cover: null, sources: [OL('OL4W')] },
+  { workId: 'ol:OL5W', title: 'Frankenstein', author: 'Mary Shelley', year: 1818, cover: null, publishers: ['Lackington'], sources: [OL('OL5W'), { name: 'Google Books' }], twins: 2 },
+  { workId: 'ol:OL55W', title: 'Frankenstein', year: 1831, cover: null, sources: [OL('OL55W')] },
+  { workId: 'gb:FRANK', title: 'Frankenstein', author: 'Mary Shelley', year: 2012, cover: null, publishers: ['Beispiel Klassiker'], sources: [{ name: 'Google Books' }] },
+  { workId: 'ol:OL6W', title: 'Die Leiden des jungen Werthers', author: 'Johann Wolfgang von Goethe', year: 1774, cover: null, sources: [OL('OL6W')] },
+  { workId: 'ol:OL8W', title: 'Der Sandmann', author: 'E. T. A. Hoffmann', year: 1816, cover: null, sources: [OL('OL8W')] },
+  { workId: 'ol:OL7W', title: 'Twenty Thousand Leagues Under the Seas', author: 'Jules Verne', year: 1870, cover: null, series: 'Voyages extraordinaires', seriesPosition: '6', sources: [OL('OL7W')] },
 ]
+
+/** Known recordings (Audible through Audiobookshelf in the plugin), by title, author and language. Invented narrators. */
+const recordings = {
+  'Frankenstein|Mary Shelley|en': [
+    { title: 'Frankenstein', author: 'Mary Shelley', narrator: 'Tom Hale', publisher: 'Beispiel Audio', year: '2019', duration: 8.5 * 3600, language: 'en', description: 'A young scientist creates a living being and flees from it. Unabridged reading of the 1818 text.' },
+    { title: 'Frankenstein', subtitle: 'Abridged', author: 'Mary Shelley', narrator: 'Ruth Moore', publisher: 'Beispiel Audio', year: '2007', duration: 3 * 3600, language: 'en', abridged: true },
+  ],
+  'Frankenstein|Mary Shelley|de': [
+    { title: 'Frankenstein', author: 'Mary Shelley', narrator: 'Lena Brandt', publisher: 'Beispiel Hörbuch', year: '2021', duration: 9 * 3600, language: 'de', description: 'Die ungekürzte Lesung des Romans.' },
+  ],
+}
 
 // One request walks through the states every 20 seconds and lands in the library; one waits for a release choice.
 const STEPS = ['pending', 'searching', 'downloading', 'processing', 'completed']
@@ -85,7 +102,7 @@ const requests = [
 ]
 const releases = {
   2: [
-    { id: 21, title: 'Theodor Fontane - Effi Briest (Hörbuch, ungekürzt)', indexer: 'Mock', seeders: 12, size: 412_000_000, language: 'de', confidence: 91, status: 'available', downloadable: true, blocklisted: false },
+    { id: 21, title: 'Theodor Fontane - Effi Briest (Hörbuch, ungekürzt) gelesen von Lena Brandt [M4B]', indexer: 'Mock', seeders: 12, size: 412_000_000, language: 'de', confidence: 91, status: 'available', downloadable: true, blocklisted: false },
     { id: 22, title: 'Effi Briest [Hörspiel]', indexer: 'Mock', seeders: 3, size: 98_000_000, language: 'de', confidence: 54, status: 'available', downloadable: true, blocklisted: false },
   ],
 }
@@ -136,8 +153,9 @@ module.exports = function createAudiobooks({ sendFile, media }) {
     const [area, id, part] = path.split('/').map(decodeURIComponent)
     const input = body ? JSON.parse(body) : {}
 
+    if (area === 'editions') return ok(q.author ? (recordings[`${q.title}|${q.author}|${q.language}`] ?? []) : [])
     if (area === 'search') {
-      return ok(catalog.filter((w) => same(w.title, q.q ?? '') || same(w.author, q.q ?? '')).map((w) => ({
+      return ok(catalog.filter((w) => same(w.title, q.q ?? '') || same(w.author ?? '', q.q ?? '')).map((w) => ({
         ...w,
         requests: requests.filter((r) => r.workId === w.workId && !r.cancelled).map((r) => ({ id: r.mine ? r.id : undefined, language: r.language, mine: r.mine })),
         inLibrary: visible().filter((b) => b.title === w.title && !b.missing).map((b) => ({ id: b.id, language: b.language.length === 2 ? b.language : b.language === 'German' ? 'de' : 'en' })),

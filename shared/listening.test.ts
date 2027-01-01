@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   bookChapters,
+  hitFacts,
+  releaseFacts,
   bookLanguage,
   clock,
   foundState,
@@ -181,5 +183,42 @@ describe('clock, hours and bookLanguage', () => {
     assert.equal(bookLanguage('German'), 'Deutsch')
     assert.equal(bookLanguage('fr'), 'Französisch')
     assert.equal(bookLanguage('Klingonisch'), 'Klingonisch')
+  })
+})
+
+describe('hitFacts and releaseFacts', () => {
+  it('says what tells equal titles apart and names an unknown author', () => {
+    assert.deepEqual(hitFacts({}), { byline: 'Autor unbekannt', details: '', twins: undefined })
+    const facts = hitFacts({
+      author: 'Mary Shelley',
+      year: 1818,
+      series: 'Reihe',
+      seriesPosition: '2',
+      publishers: ['Verlag'],
+      sources: [{ name: 'Open Library' }],
+      twins: 2,
+    })
+    assert.deepEqual(facts, {
+      byline: 'Mary Shelley · 1818',
+      details: 'Reihe #2 · Verlag · Open Library',
+      twins: '2 gleiche Einträge zusammengefasst',
+    })
+  })
+
+  it('reads format, abridged and narrator only where the name says so', () => {
+    assert.deepEqual(releaseFacts('Fontane - Effi Briest (Hörbuch, ungekürzt) gelesen von Lena Brandt [M4B]'), {
+      format: 'M4B',
+      abridged: false,
+      narrator: 'Lena Brandt',
+    })
+    assert.deepEqual(releaseFacts('Effi.Briest.Gekuerzt.MP3'), { format: 'MP3', abridged: true, narrator: undefined })
+    assert.deepEqual(releaseFacts('Alice read by Tom Hale, unabridged 64kbps mp3'), {
+      format: 'MP3',
+      abridged: false,
+      narrator: 'Tom Hale',
+    })
+    assert.deepEqual(releaseFacts('Effi Briest [Hörspiel]'), { format: undefined, abridged: undefined, narrator: undefined })
+    assert.equal(releaseFacts('Something.mp3s').format, undefined)
+    assert.equal(releaseFacts('Moby Dick narrated by A B C D E F G').narrator, undefined)
   })
 })

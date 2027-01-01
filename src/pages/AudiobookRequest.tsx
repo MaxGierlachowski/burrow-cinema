@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatSize } from '@shared/arr'
-import { languageName, requestCancellable } from '@shared/audiobooks'
+import { languageName, releaseFacts, requestCancellable } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobookActions, useAudiobookRequest, useReleases } from '@shared/hooks/useAudiobooks'
 
@@ -66,7 +66,16 @@ export default function AudiobookRequest() {
               {releases.isError && <p className="text-sm text-destructive">{releases.error.message}</p>}
               {releases.isSuccess && !releases.data.length && <p className="text-sm text-muted-foreground">Keine Releases gefunden.</p>}
               {releases.data?.map((release) => {
-                const facts = [release.language && languageName(release.language), formatSize(release.size), release.seeders !== undefined && `${release.seeders} Seeder`, release.indexer]
+                const named = releaseFacts(release.title)
+                const facts = [
+                  release.language && languageName(release.language),
+                  named.format,
+                  named.abridged === undefined ? undefined : named.abridged ? 'gekürzt' : 'ungekürzt',
+                  named.narrator && `gelesen von ${named.narrator}`,
+                  formatSize(release.size),
+                  release.seeders !== undefined && `${release.seeders} Seeder`,
+                  release.indexer,
+                ]
                   .filter(Boolean)
                   .join(' · ')
                 return (

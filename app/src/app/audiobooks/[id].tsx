@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Alert, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { formatSize } from '@shared/arr'
-import { bookChapters, bookLanguage, hours, MISSING, MISSING_LABEL, type AudiobookDetail } from '@shared/audiobooks'
+import { bookChapters, bookLanguage, hours, FILES_LEFT, MISSING, MISSING_LABEL, type AudiobookDetail } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { useAudiobook, useAudiobookActions } from '@shared/hooks/useAudiobooks'
@@ -109,28 +109,33 @@ export default function AudiobookScreen() {
   }
   // Only after a confirmation that names the book: the files go for everybody.
   const confirmDelete = () =>
-    Alert.alert(t`„${book.title}“ löschen?`, t('Die Dateien werden auf dem Server für alle gelöscht. Das lässt sich nicht rückgängig machen.'), [
-      { text: t('Abbrechen'), style: 'cancel' },
-      {
-        text: t('Löschen'),
-        style: 'destructive',
-        onPress: async () => {
-          await listener?.forget(book.id)
-          remove.mutate(book.id, {
-            onSuccess: () => {
-              haptic.success()
-              toast.success(t`„${book.title}“ ist gelöscht`)
-              if (router.canGoBack()) router.back()
-              else router.replace('/audiobooks')
-            },
-            onError: (err) => {
-              haptic.error()
-              toast.error(err.message)
-            },
-          })
+    Alert.alert(
+      t`„${book.title}“ löschen?`,
+      t('Die Dateien werden auf dem Server für alle gelöscht. Das lässt sich nicht rückgängig machen.'),
+      [
+        { text: t('Abbrechen'), style: 'cancel' },
+        {
+          text: t('Löschen'),
+          style: 'destructive',
+          onPress: async () => {
+            await listener?.forget(book.id)
+            remove.mutate(book.id, {
+              onSuccess: (result) => {
+                haptic.success()
+                if (result?.filesLeft) toast.warning(FILES_LEFT)
+                else toast.success(t`„${book.title}“ ist gelöscht`)
+                if (router.canGoBack()) router.back()
+                else router.replace('/audiobooks')
+              },
+              onError: (err) => {
+                haptic.error()
+                toast.error(err.message)
+              },
+            })
+          },
         },
-      },
-    ])
+      ],
+    )
   const toggleFinished = () =>
     finished.mutate({ id: book.id, finished: !book.progress?.isFinished }, { onError: (err) => toast.error(err.message) })
 

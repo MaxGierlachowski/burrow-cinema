@@ -9,6 +9,7 @@ import {
   getAudiobook,
   getAudiobookRequest,
   grabRelease,
+  knownRecordings,
   listAudiobookRequests,
   listAudiobooks,
   listReleases,
@@ -80,6 +81,17 @@ export function useAudiobookSearch(session: Session, term: string) {
 
 export function useAudiobook(session: Session, id: string) {
   return useQuery({ queryKey: ['audiobooks', 'item', id], queryFn: () => getAudiobook(session, id) })
+}
+
+/** Known recordings of a search hit, loaded only on its page, once per language. */
+export function useKnownRecordings(session: Session, work: { title: string; author?: string } | null | undefined, language: string) {
+  const { library } = useAudiobooksSetUp()
+  return useQuery({
+    queryKey: ['audiobooks', 'recordings', work?.title, work?.author, language],
+    queryFn: () => knownRecordings(session, work!, language),
+    enabled: library && !!work?.author,
+    staleTime: 60 * 60_000,
+  })
 }
 
 export function useAudiobookRequest(session: Session, id: number) {

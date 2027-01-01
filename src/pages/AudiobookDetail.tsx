@@ -11,7 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Skeleton } from '@/components/ui/skeleton'
 import { useListen } from '@/lib/listen'
 import { formatSize } from '@shared/arr'
-import { bookChapters, bookLanguage, hours, listenBook, MISSING, MISSING_LABEL, type AudiobookDetail as Detail } from '@shared/audiobooks'
+import { bookChapters, bookLanguage, hours, listenBook, FILES_LEFT, MISSING, MISSING_LABEL, type AudiobookDetail as Detail } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobook, useAudiobookActions } from '@shared/hooks/useAudiobooks'
 
@@ -160,8 +160,9 @@ export default function AudiobookDetail() {
   const deleteBook = async () => {
     await listener?.forget(book.id)
     remove.mutate(book.id, {
-      onSuccess: () => {
-        toast.success(`„${book.title}“ ist gelöscht`)
+      onSuccess: (result) => {
+        if (result?.filesLeft) toast.warning(FILES_LEFT)
+        else toast.success(`„${book.title}“ ist gelöscht`)
         navigate('/audiobooks', { replace: true })
       },
       onError: (e) => toast.error(e.message),

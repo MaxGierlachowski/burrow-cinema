@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { foundState, languageName, type AudiobookResult, type AudiobookSort } from '@shared/audiobooks'
+import { cn } from '@/lib/utils'
+import { foundState, hitFacts, languageName, type AudiobookResult, type AudiobookSort } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobookLibrary, useAudiobookSearch, useAudiobooksSetUp, useContinueListening, useMyRequests } from '@shared/hooks/useAudiobooks'
 import { PLUGIN_HINT } from '@shared/plugin'
@@ -116,6 +117,7 @@ function RequestsSection() {
 function ResultRow({ result, term }: { result: AudiobookResult; term: string }) {
   const client = useQueryClient()
   const { notes } = foundState(result)
+  const facts = hitFacts(result)
   return (
     <Link
       to={`/audiobooks/work/${encodeURIComponent(result.workId)}?q=${encodeURIComponent(term)}`}
@@ -126,7 +128,8 @@ function ResultRow({ result, term }: { result: AudiobookResult; term: string }) 
       <Cover src={result.cover} title={result.title} className="size-16 shrink-0 rounded-md" />
       <span className="min-w-0 flex-1 space-y-0.5">
         <span className="line-clamp-2 font-medium">{result.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{[result.author, result.year].filter(Boolean).join(' · ')}</span>
+        <span className={cn('block truncate text-xs text-muted-foreground', !result.author && 'italic')}>{facts.byline}</span>
+        {facts.details && <span className="block truncate text-xs text-muted-foreground">{facts.details}</span>}
         {notes.map((note) => (
           <span key={note} className="block truncate text-xs font-medium text-primary">
             {note}

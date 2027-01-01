@@ -136,6 +136,51 @@ export function foundState(found: Found) {
 export const requestable = (found: Found, language: string) =>
   !found.requests.some((r) => r.language === language) && !found.inLibrary.some((b) => b.language === language)
 
+type Hit = {
+  author?: string
+  year?: number
+  series?: string
+  seriesPosition?: string
+  publishers?: string[]
+  sources?: { name: string; url?: string }[]
+  twins?: number
+}
+
+/**
+ * The lines that tell equal titles apart: who and when (an unknown author said so), then series, publisher and where
+ * the entry comes from. Fields older plugins do not send are simply left out.
+ */
+export function hitFacts(hit: Hit) {
+  const byline = [hit.author || t('Autor unbekannt'), hit.year].filter(Boolean).join(' · ')
+  const series = hit.series ? (hit.seriesPosition ? `${hit.series} #${hit.seriesPosition}` : hit.series) : undefined
+  const details = [series, hit.publishers?.[0], hit.sources?.[0]?.name].filter(Boolean).join(' · ')
+  const twins = hit.twins
+    ? hit.twins === 1
+      ? t('1 gleicher Eintrag zusammengefasst')
+      : t`${hit.twins} gleiche Einträge zusammengefasst`
+    : undefined
+  return { byline, details, twins }
+}
+
+/**
+ * What a release name says about itself, only where it is plain: the audio format, abridged or unabridged, and the
+ * narrator after "gelesen von", "read by" or "narrated by". Nothing is guessed.
+ */
+export function releaseFacts(name: string) {
+  const format = /(?:^|[\s.\[(_-])(m4b|m4a|mp3|flac|aac|ogg|opus)(?=$|[\s.\])_-])/i.exec(name)?.[1].toUpperCase()
+  const abridged = /\b(?:ungek(?:ü|ue)rzt|unabridged)\b/i.test(name)
+    ? false
+    : /(?:^|[^a-zäöüß])(?:gek(?:ü|ue)rzt|abridged)\b/i.test(name)
+      ? true
+      : undefined
+  const narrator = /\b(?:gelesen von|read by|narrated by)\s+([^[\](){}|,;/]+)/i
+    .exec(name)?.[1]
+    .replace(/[\s._-]+$/, '')
+    .replace(/[._]/g, ' ')
+    .trim()
+  return { format, abridged, narrator: narrator && narrator.split(/\s+/).length <= 5 ? narrator : undefined }
+}
+
 const WORKING = ['pending', 'searching', 'downloading', 'processing']
 /** A request Shelfarr still works on: its state is asked for again and again. */
 export const requestActive = (status: string) => WORKING.includes(status)

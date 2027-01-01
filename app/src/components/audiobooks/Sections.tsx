@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { ChevronRight, Headphones, SearchX } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
-import { foundState, languageName, type AudiobookRequest, type AudiobookResult } from '@shared/audiobooks'
+import { foundState, hitFacts, languageName, type AudiobookRequest, type AudiobookResult } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobookSearch, useContinueListening, useMyRequests } from '@shared/hooks/useAudiobooks'
 import { colors } from '@shared/theme'
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { cn } from '@/lib/utils'
 import { BookCard, Cover, StatusBadge } from './parts'
 import { t } from '@shared/i18n'
 
@@ -120,10 +121,11 @@ export function RequestsSection() {
 function ResultRow({ result, term }: { result: AudiobookResult; term: string }) {
   const client = useQueryClient()
   const { notes } = foundState(result)
+  const facts = hitFacts(result)
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[result.title, result.author, ...notes].filter(Boolean).join(', ')}
+      accessibilityLabel={[result.title, facts.byline, facts.details, ...notes].filter(Boolean).join(', ')}
       onPress={() => {
         haptic.tap()
         // The details page shows what the search found; after a restart it searches the title again.
@@ -137,9 +139,14 @@ function ResultRow({ result, term }: { result: AudiobookResult; term: string }) 
         <Text className="font-medium" numberOfLines={2}>
           {result.title}
         </Text>
-        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          {[result.author, result.year].filter(Boolean).join(' · ')}
+        <Text className={cn('text-xs text-muted-foreground', !result.author && 'italic')} numberOfLines={1}>
+          {facts.byline}
         </Text>
+        {!!facts.details && (
+          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+            {facts.details}
+          </Text>
+        )}
         {notes.map((note) => (
           <Text key={note} className="text-xs font-medium text-primary" numberOfLines={1}>
             {note}
