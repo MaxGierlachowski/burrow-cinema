@@ -3,7 +3,7 @@ import { Headphones, SearchX, X } from 'lucide-react-native'
 import { Alert, Pressable, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { formatSize } from '@shared/arr'
-import { languageName, requestCancellable, type Release } from '@shared/audiobooks'
+import { languageName, releaseFacts, requestCancellable, type Release } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
 import { useAudiobookActions, useAudiobookRequest, useReleases } from '@shared/hooks/useAudiobooks'
 import { Cover, StatusBadge, bookHref } from '@/components/audiobooks/parts'
@@ -16,8 +16,12 @@ import { haptic } from '@/lib/haptics'
 import { t } from '@shared/i18n'
 
 function ReleaseRow({ release, busy, onPick }: { release: Release; busy: boolean; onPick: () => void }) {
+  const named = releaseFacts(release.title)
   const facts = [
     release.language && languageName(release.language),
+    named.format,
+    named.abridged === undefined ? undefined : named.abridged ? t('gekürzt') : t('ungekürzt'),
+    named.narrator && t`gelesen von ${named.narrator}`,
     formatSize(release.size),
     release.seeders !== undefined && t`${release.seeders} Seeder`,
     release.indexer,

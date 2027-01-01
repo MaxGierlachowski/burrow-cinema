@@ -156,6 +156,24 @@ describe('resumeAt and newerLocal', () => {
 })
 
 describe('Listener', () => {
+  it('does not start a book whose files are missing and says why', async () => {
+    const t = setup()
+    await t.listener.open({ ...book(), missing: true })
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 0)
+    assert.equal(t.listener.getState().phase, 'error')
+    assert.match(t.listener.getState().error ?? '', /fehlt auf dem Server/)
+  })
+
+  it('forgets a deleted book: stops without reporting and drops its kept position', async () => {
+    const storage = new Map<string, unknown>([['bc.listen.pending.u1', { b1: { position: 50, at: 1 }, other: { position: 9, at: 1 } }]])
+    const t = setup({ storage })
+    await t.listener.open(book())
+    await t.listener.forget('b1')
+    assert.equal(t.listener.getState().book, null)
+    assert.equal(t.calls.filter((c) => c.kind === 'close').length, 0)
+    assert.deepEqual(storage.get('bc.listen.pending.u1'), { other: { position: 9, at: 1 } })
+  })
+
   it('resumes at the saved position in the right track', async () => {
     const t = setup({ progress: { currentTime: 130, progress: 0.4, isFinished: false, lastUpdate: 1 }, serverTime: 130 })
     await t.listener.open(book({ currentTime: 130, progress: 0.4, isFinished: false, lastUpdate: 1 }))

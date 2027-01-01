@@ -30,6 +30,8 @@ export type Audiobook = {
   /** Full address, loads without a login header. */
   cover: string
   progress: Progress | null
+  /** Audiobookshelf knows the book, but its files are gone (or unreadable). Missing before plugin 1.3. */
+  missing?: boolean
 }
 
 /** series is the full list here, with the position in each. */
@@ -44,6 +46,10 @@ export type AudiobookDetail = Omit<Audiobook, 'series'> & {
   chapters: Chapter[]
   /** Where each audio file starts and how long it is, for books without chapters. */
   tracks?: { startOffset: number; duration: number }[]
+  /** Bytes of all files. */
+  size?: number
+  /** The user may delete it (the right to delete media in Jellyfin). Missing before plugin 1.3. */
+  canDelete?: boolean
 }
 
 export type AudiobookPage = { items: Audiobook[]; total: number; page: number; limit: number }
@@ -72,12 +78,36 @@ export type AudiobookResult = {
   cover?: string
   series?: string
   seriesPosition?: string
+  /** Publishers of editions, where the search knows them (plugin 1.3). */
+  publishers?: string[]
+  /** Where the entry comes from, with a link to it. */
+  sources?: { name: string; url?: string }[]
+  /** Equal entries (same title, author and year) the plugin folded into this one. */
+  twins?: number
   /** id only for the user's own requests. */
   requests: { id?: number; language: string; mine: boolean }[]
   inLibrary: { id: string; language: string | null }[]
 }
 
-export type NewAudiobookRequest = Pick<AudiobookResult, 'workId' | 'title' | 'author' | 'year' | 'cover' | 'series' | 'seriesPosition'> & { language: string }
+/** A known audiobook recording of a work (Audible through Audiobookshelf). A request may bring another one. */
+export type Recording = {
+  title: string
+  subtitle?: string
+  author?: string
+  narrator?: string
+  publisher?: string
+  year?: string
+  cover?: string
+  description?: string
+  language?: string
+  /** Seconds. */
+  duration?: number
+  abridged?: boolean
+}
+
+export type NewAudiobookRequest = Pick<AudiobookResult, 'workId' | 'title' | 'author' | 'year' | 'cover' | 'series' | 'seriesPosition'> & {
+  language: string
+}
 
 /** Shelfarr's states, plus cancelled (by the plugin) and unknown (Shelfarr does not know the request any more). */
 export type RequestStatus =
@@ -163,6 +193,15 @@ const withCover = <T extends { cover: string }>(s: Session, book: T): T => ({ ..
 
 // Requests (Shelfarr)
 export const searchAudiobooks = (s: Session, q: string) => call<AudiobookResult[]>(s, `/search?${query({ q })}`)
+/** Known recordings of a work in a language; empty with older plugins and whenever the metadata search does not answer. */
+export async function knownRecordings(s: Session, work: { title: string; author?: string }, language: string): Promise<Recording[]> {
+  if (!work.author) return []
+  try {
+    return await call<Recording[]>(s, `/editions?${query({ title: work.title, author: work.author, language })}`)
+  } catch {
+    return []
+  }
+}
 export const requestAudiobook = (s: Session, book: NewAudiobookRequest) => call<AudiobookRequest>(s, '/requests', 'POST', book)
 /** The user's requests, newest first; an admin can ask for everyone's. */
 export const listAudiobookRequests = (s: Session, all = false) => call<AudiobookRequest[]>(s, `/requests${all ? '?all=true' : ''}`)
@@ -184,6 +223,14 @@ export async function listAudiobooks(s: Session, options: { library?: string; pa
 export const searchLibrary = async (s: Session, q: string) => (await call<Audiobook[]>(s, `/items/search?${query({ q })}`)).map((book) => withCover(s, book))
 export const getAudiobook = async (s: Session, id: string) => withCover(s, await call<AudiobookDetail>(s, `/items/${encodeURIComponent(id)}`))
 export const continueListening = async (s: Session) => (await call<Audiobook[]>(s, '/continue')).map((book) => withCover(s, book))
+
+/** Deletes the book and its files in Audiobookshelf, for everybody. */
+export const deleteAudiobook = (s: Session, id: string) => call<{ filesLeft?: boolean } | undefined>(s, `/items/${encodeURIComponent(id)}`, 'DELETE')
+
+/** Audiobookshelf removed the entry but not every file (it only logs that); a later scan brings the book back. */
+export const FILES_LEFT = t('Der Eintrag ist gelöscht, aber Audiobookshelf konnte nicht alle Dateien entfernen. Ein späterer Scan bringt das Hörbuch zurück.')
+
+export const MISSING_LABEL = t('Datei fehlt auf dem Server')
 
 export const setFinished = (s: Session, id: string, finished: boolean) =>
   call<void>(s, `/items/${encodeURIComponent(id)}/progress`, 'PUT', { finished })
@@ -218,6 +265,7 @@ export const listenBook = (book: AudiobookDetail): ListenBook => ({
   chapters: book.chapters,
   tracks: book.tracks,
   progress: book.progress,
+  missing: book.missing,
 })
 
 /** The calls of the shared player (shared/listen.ts) for one session. */

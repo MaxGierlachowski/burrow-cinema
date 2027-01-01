@@ -1,12 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { getLocales } from 'expo-localization'
 import { router, useLocalSearchParams } from 'expo-router'
-import { BookPlus, SearchX } from 'lucide-react-native'
-import { ScrollView, View } from 'react-native'
+import { BookPlus, ExternalLink, SearchX } from 'lucide-react-native'
+import { Linking, Pressable, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { AudiobookError, foundState, LANGUAGES, requestable, searchAudiobooks, type AudiobookResult } from '@shared/audiobooks'
+import {
+  foundState,
+  hitFacts,
+  hours,
+  LANGUAGES,
+  requestable,
+  searchAudiobooks,
+  type AudiobookResult,
+  type Recording,
+} from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
-import { useAudiobookActions, useRequestLanguage } from '@shared/hooks/useAudiobooks'
+import { useAudiobookActions, useKnownRecordings, useRequestLanguage } from '@shared/hooks/useAudiobooks'
+import { colors } from '@shared/theme'
 import { Cover, bookHref } from '@/components/audiobooks/parts'
 import { requestHref } from '@/components/audiobooks/Sections'
 import { BackHeader, useScreenPadding } from '@/components/draws/DrawParts'
@@ -27,6 +37,50 @@ function useWork(workId: string, q: string | undefined) {
     enabled: !!q,
     staleTime: Infinity,
   })
+}
+
+function RecordingCard({ recording: r }: { recording: Recording }) {
+  const facts = [
+    r.narrator && t`Gelesen von ${r.narrator}`,
+    r.duration && hours(r.duration),
+    r.abridged && t('gekürzt'),
+    [r.publisher, r.year].filter(Boolean).join(' '),
+  ]
+  return (
+    <View className="flex-row gap-3 rounded-xl border border-border bg-card p-3">
+      <Cover src={r.cover} title={r.title} className="h-20 w-20 rounded-md" />
+      <View className="min-w-0 flex-1 gap-1">
+        <Text className="font-medium">{r.subtitle ? `${r.title}: ${r.subtitle}` : r.title}</Text>
+        <Text className="text-xs text-muted-foreground">{facts.filter(Boolean).join(' · ')}</Text>
+        {!!r.description && (
+          <Text className="text-sm text-muted-foreground" numberOfLines={3}>
+            {r.description}
+          </Text>
+        )}
+      </View>
+    </View>
+  )
+}
+
+/** Recordings Audible knows for the work in the chosen language. Shown only when title and author match. */
+function Recordings({ work, language }: { work: AudiobookResult; language: string }) {
+  const recordings = useKnownRecordings(useSession(), work, language)
+  if (!recordings.data?.length) return null
+  return (
+    <View className="gap-3">
+      <View className="gap-1">
+        <Text accessibilityRole="header" className="text-lg font-semibold">
+          {t('Bekannte Hörbuchfassungen')}
+        </Text>
+        <Text className="text-xs text-muted-foreground">
+          {t('Eine Anfrage gilt dem Werk, nicht einer bestimmten Aufnahme. Shelfarr kann eine andere Fassung laden als diese.')}
+        </Text>
+      </View>
+      {recordings.data.map((r, i) => (
+        <RecordingCard key={i} recording={r} />
+      ))}
+    </View>
+  )
 }
 
 function Request({ work }: { work: AudiobookResult }) {
@@ -54,8 +108,7 @@ function Request({ work }: { work: AudiobookResult }) {
           toast.success(t('Angefragt'))
           router.replace(requestHref(created.id))
         },
-        onError: (error) =>
-          toast.error(error instanceof AudiobookError && error.status === 409 ? t('Diese Sprache ist schon angefragt.') : error.message),
+        onError: (error) => toast.error(error.message),
       },
     )
 
@@ -92,6 +145,7 @@ function Request({ work }: { work: AudiobookResult }) {
       <Button testID="audiobook-request" size="lg" icon={BookPlus} loading={request.isPending} disabled={!open} onPress={send}>
         {open ? t('Anfragen') : t('In dieser Sprache schon da')}
       </Button>
+      <Recordings work={work} language={language} />
     </View>
   )
 }
@@ -123,13 +177,36 @@ export default function AudiobookWorkScreen() {
                 <Text accessibilityRole="header" className="text-xl font-bold">
                   {work.title}
                 </Text>
-                {!!work.author && <Text className="text-muted-foreground">{work.author}</Text>}
+                <Text className={work.author ? 'text-muted-foreground' : 'text-muted-foreground italic'}>
+                  {work.author || t('Autor unbekannt')}
+                </Text>
                 {!!work.series && (
                   <Text className="text-sm text-muted-foreground">
                     {work.seriesPosition ? `${work.series} #${work.seriesPosition}` : work.series}
                   </Text>
                 )}
                 {!!work.year && <Text className="text-sm text-muted-foreground">{work.year}</Text>}
+                {!!work.publishers?.length && (
+                  <Text className="text-sm text-muted-foreground">{t`Verlag: ${work.publishers.join(', ')}`}</Text>
+                )}
+                {!!work.twins && <Text className="text-xs text-muted-foreground">{hitFacts(work).twins}</Text>}
+                {work.sources?.map((source) =>
+                  source.url ? (
+                    <Pressable
+                      key={source.name}
+                      accessibilityRole="link"
+                      onPress={() => void Linking.openURL(source.url!)}
+                      className="flex-row items-center gap-1 active:opacity-70"
+                    >
+                      <Text className="text-sm text-primary">{t`Quelle: ${source.name}`}</Text>
+                      <ExternalLink size={14} color={colors.primary} />
+                    </Pressable>
+                  ) : (
+                    <Text key={source.name} className="text-sm text-muted-foreground">
+                      {t`Quelle: ${source.name}`}
+                    </Text>
+                  ),
+                )}
               </View>
             </View>
             <Request work={work} />

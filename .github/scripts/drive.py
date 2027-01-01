@@ -634,15 +634,59 @@ def audiobooks():
         # The search field holds the same word: take the hit, whose label goes on with the author.
         hit = starts('Frankenstein,')
         if check('audiobooks: Shelfarr finds Frankenstein', hit, str(texts()[:20])):
+            found = nodes()
+            check('audiobooks: a hit without an author says so', starts('Frankenstein, Autor unbekannt', found), str(texts(found)[:20]))
+            check('audiobooks: hits show their source', [n for n in found if 'Open Library' in label(n)], str(texts(found)[:20]))
+            shot('audiobooks-search-hits')
             tap(hit[0])
             if check('audiobooks: request page offers the languages', wait_for('Englisch', 10), str(texts()[:20])):
+                check('audiobooks: hit details link the source', starts('Quelle: Open Library'), str(texts()[:20]))
                 tap_text('Englisch')
-                time.sleep(1)
+                time.sleep(2)
                 shot('audiobooks-request')
-                tap_text('Anfragen', last=True)
+                recordings = None
+                for _ in range(3):
+                    recordings = find('Bekannte Hörbuchfassungen')
+                    if recordings:
+                        break
+                    swipe(up=True)
+                if check('audiobooks: known recordings for the language', recordings, str(texts()[:30])):
+                    check('audiobooks: recordings name the narrator', starts('Gelesen von Tom Hale'), str(texts()[:30]))
+                    shot('audiobooks-hit-recordings')
+                # The request button sits right above the recordings; the header title of the same name is not clickable.
+                button = []
+                for _ in range(6):
+                    button = [n for n in find('Anfragen') if n.get('clickable') == 'true']
+                    if button:
+                        break
+                    swipe(up=False)
+                tap(button[-1]) if button else tap_text('Anfragen', last=True)
                 requested = wait_report(lambda r: [x for x in r.get('audiobooks', {}).get('requests', []) if x['title'] == 'Frankenstein'], 10)
                 check('audiobooks: request sent in English', requested and requested[0]['language'] == 'en', str(requested))
                 check('audiobooks: the request shows its state', wait_for_any(['Angefragt', 'Wird gesucht', 'Wird geladen', 'Anfrage abbrechen'], 10), str(texts()[:20]))
+    to_tabs()
+
+    # A book whose files are gone: marked, no Anhören, and deleted after a confirmation that names it.
+    tap_text('Hörbücher', last=True)
+    time.sleep(2)
+    if audiobook_search('Sandmann'):
+        found = nodes()
+        check('audiobooks: a book without files is marked', find('Datei fehlt auf dem Server', found), str(texts(found)[:20]))
+        hit = [n for n in starts('Der Sandmann', found) if n.get('clickable') == 'true'] or starts('Der Sandmann', found)
+        if check('audiobooks: Der Sandmann in the library', hit, str(texts(found)[:20])):
+            tap(hit[0])
+            if check('audiobooks: details offer Löschen', wait_for('Löschen', 15), str(texts()[:20])):
+                check('audiobooks: no Anhören without files', not find('Anhören'), str(texts()[:20]))
+                tap_text('Löschen', last=True)
+                time.sleep(2)
+                shown = nodes()
+                check('audiobooks: delete asks with the title', starts('„Der Sandmann“ löschen?', shown), str(texts(shown)[:12]))
+                shot('audiobooks-delete-dialog')
+                confirm = [n for n in shown if label(n).upper() == 'LÖSCHEN']
+                if check('audiobooks: dialog has a delete button', confirm, str(texts(shown)[:12])):
+                    tap(confirm[-1])
+                    gone = wait_report(lambda r: 'ab-sandmann' in r.get('audiobooks', {}).get('deleted', []), 15)
+                    check('audiobooks: the book is deleted', gone, str(report().get('audiobooks', {}).get('deleted')))
     to_tabs()
 
     # Listen: details, Anhören, the full screen player.
@@ -655,8 +699,15 @@ def audiobooks():
     tap(hit[0])
     if not check('audiobooks: details offer Anhören', wait_for('Anhören', 15), str(texts()[:20])):
         return to_tabs()
-    check('audiobooks: details list the chapters', starts('Kapitel 1: Erstes Kapitel'), str(texts()[:30]))
     shot('audiobooks-details')
+    # More facts (publisher, size) can push the chapters below the screen.
+    swipes = 0
+    while not starts('Kapitel 1: Erstes Kapitel') and swipes < 3:
+        swipe(up=True)
+        swipes += 1
+    check('audiobooks: details list the chapters', starts('Kapitel 1: Erstes Kapitel'), str(texts()[:30]))
+    for _ in range(swipes):
+        swipe(up=False)
     since = int(time.time() * 1000)
     tap_text('Anhören')
     started = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since], 25)

@@ -74,6 +74,7 @@ Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlach
 | Auslosungen, geteilte Ordner, Swipe Antworten und Geschmack | `burrowcinema.db` im Datenordner von Jellyfin, ohne Plugin bleiben Swipe Antworten auf dem Gerät |
 | Claude Verbindungen | Ebenfalls `burrowcinema.db`: registrierte Clients, Tokens nur als SHA 256 Hash, dazu der Jellyfin Token der jeweiligen Anmeldung |
 | Hörbücher und Hörfortschritt | In Audiobookshelf, ein Konto je Jellyfin Benutzer. Ohne Netz gehörte Stellen warten auf dem Gerät, bis sie gesendet sind |
+| Titel und Autor eines Hörbuch Treffers | Gehen beim Öffnen des Treffers vom Jellyfin Server über Audiobookshelf an Audible und Audnexus, für die bekannten Hörbuchfassungen. Nie vom Gerät direkt, nie in die Statistik |
 | Jellyfin Login | Nur auf dem jeweiligen Gerät |
 
 Passwörter speichert das Plugin nicht.

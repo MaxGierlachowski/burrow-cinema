@@ -19,7 +19,7 @@ public sealed record ProgressRequest(double? CurrentTime, double? TimeListened, 
 [Authorize]
 [Route("BurrowCinema/Audiobooks")]
 [RequestSizeLimit(16_384)]
-public class AudiobookLibraryController(Audiobookshelf abs, Listening listening, IUserManager users, IHttpClientFactory factory, ILogger<AudiobookLibraryController> logger) : BurrowController
+public class AudiobookLibraryController(Audiobookshelf abs, Listening listening, AudiobookRequests requests, IUserManager users, IHttpClientFactory factory, ILogger<AudiobookLibraryController> logger) : BurrowController
 {
     private const string Base = "/BurrowCinema/Audiobooks";
 
@@ -80,6 +80,8 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         details["genres"] = metadata?["genres"]?.DeepClone();
         details["year"] = Upstream.Text(metadata?["publishedYear"]);
         details["publisher"] = Upstream.Text(metadata?["publisher"]);
+        details["size"] = Upstream.Number(item["media"]?["size"]) ?? Upstream.Number(item["size"]);
+        details["canDelete"] = CanDelete(users) ? true : null;
         details["chapters"] = Chapters(item["media"]?["chapters"]);
         // Where each file starts: the apps show the tracks as chapters when a book has none.
         details["tracks"] = new JsonArray([.. (item["media"]?["tracks"] as JsonArray ?? []).Select(t => new JsonObject
@@ -151,7 +153,11 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
     [HttpPost("items/{id}/play")]
     public async Task<ActionResult> Play(string id, CancellationToken cancel)
     {
-        await Book(id, cancel).ConfigureAwait(false);
+        if (Audiobookshelf.IsMissing(await Book(id, cancel).ConfigureAwait(false)))
+        {
+            return Message(StatusCodes.Status409Conflict, "Die Dateien dieses Hörbuchs fehlen auf dem Server");
+        }
+
         var device = Device();
         var session = await Open(Me, id, device, cancel).ConfigureAwait(false);
         var tracks = (session["audioTracks"] as JsonArray ?? []).OfType<JsonNode>().ToList();
@@ -172,6 +178,27 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
             })]),
             ["chapters"] = Chapters(session["chapters"]),
         });
+    }
+
+    /// <summary>
+    /// Deletes a book and its files for everybody, for users who may delete media in Jellyfin. Playbacks of it end, and
+    /// requests stop pointing to it. The admin's key does it, the users' own Audiobookshelf accounts may not delete.
+    /// filesLeft: the entry is gone, but Audiobookshelf could not remove every file; a later scan brings the book back.
+    /// </summary>
+    [HttpDelete("items/{id}")]
+    public async Task<ActionResult> Delete(string id, CancellationToken cancel)
+    {
+        if (!CanDelete(users))
+        {
+            return Message(StatusCodes.Status403Forbidden, "Du darfst in Jellyfin keine Medien löschen");
+        }
+
+        await Book(id, cancel, withoutAudio: true).ConfigureAwait(false);
+        listening.EndItem(id);
+        var left = await abs.Remove(id, cancel).ConfigureAwait(false);
+        requests.ClearItem(id);
+        logger.LogInformation("Deleted an audiobook on request of a user; files left: {Left}", left);
+        return left ? Json(new { filesLeft = true }) : NoContent();
     }
 
     /// <summary>Saves the position every few seconds. A session Audiobookshelf lost (restart, long pause) is opened again.</summary>
@@ -310,8 +337,8 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         return Upstream.Text(session?["id"]) is null ? throw new UserException(StatusCodes.Status502BadGateway, "Audiobookshelf hat die Wiedergabe nicht gestartet") : session!;
     }
 
-    /// <summary>A book with audio the user may see, or 404 (also for podcasts and ebooks).</summary>
-    private async Task<JsonNode> Book(string id, CancellationToken cancel)
+    /// <summary>A book with audio the user may see, or 404 (also for podcasts and ebooks, unless any book will do).</summary>
+    private async Task<JsonNode> Book(string id, CancellationToken cancel, bool withoutAudio = false)
     {
         if (!Audiobookshelf.IsId(id))
         {
@@ -319,7 +346,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
         }
 
         var item = await abs.Call(Me, HttpMethod.Get, $"items/{id}?expanded=1&include=progress", null, cancel).ConfigureAwait(false);
-        return item is not null && Upstream.Text(item["mediaType"]) == "book" && Audiobookshelf.HasAudio(item)
+        return item is not null && Upstream.Text(item["mediaType"]) == "book" && (withoutAudio || Audiobookshelf.HasAudio(item))
             ? item
             : throw new UserException(StatusCodes.Status404NotFound, "Hörbuch nicht gefunden");
     }
@@ -350,6 +377,7 @@ public class AudiobookLibraryController(Audiobookshelf abs, Listening listening,
             ["language"] = Upstream.Text(metadata?["language"]),
             ["duration"] = Upstream.Number(media?["duration"]),
             ["cover"] = $"{Base}/covers/{Me.Id}/{id}/{Sign(Me.Id, id)}",
+            ["missing"] = Audiobookshelf.IsMissing(item) ? true : null,
             ["progress"] = progress is null ? null : new JsonObject
             {
                 ["currentTime"] = Upstream.Number(progress["currentTime"]) ?? 0,

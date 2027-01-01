@@ -3,6 +3,9 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -27,6 +30,18 @@ public abstract class BurrowController : ControllerBase
             : throw new UserException(StatusCodes.Status403Forbidden, "Nicht angemeldet"); // Jellyfin's API keys belong to no user
 
     protected bool IsAdmin => User.IsInRole("Administrator");
+
+    /// <summary>The same right that shows "Delete media" in Jellyfin, for all libraries: files in Radarr, Sonarr and audiobooks.</summary>
+    protected bool CanDelete(IUserManager users)
+    {
+        // Jellyfin's own API keys belong to no user and act as administrator.
+        if (!Guid.TryParse(User.FindFirstValue("Jellyfin-UserId"), out var id) || id == Guid.Empty)
+        {
+            return IsAdmin;
+        }
+
+        return users.GetUserById(id)?.HasPermission(PermissionKind.EnableContentDeletion) == true;
+    }
 
     protected static ContentResult Json(object? body, int status = StatusCodes.Status200OK) =>
         new() { StatusCode = status, ContentType = "application/json", Content = body is null ? string.Empty : JsonSerializer.Serialize(body, Options) };

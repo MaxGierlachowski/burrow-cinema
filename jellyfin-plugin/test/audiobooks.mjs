@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const ABS_IMAGE = 'ghcr.io/advplyr/audiobookshelf:3.0.1'
+const ABS_IMAGE = `ghcr.io/advplyr/audiobookshelf:${process.env.AUDIOBOOKSHELF || '3.0.1'}`
 const SHELFARR_IMAGE = 'ghcr.io/pedro-revez-silva/shelfarr:2026.12.14.1'
 const ROOT_PASSWORD = 'root-marker-pw-4e2b'
 const REOPENED = 'Reopened an Audiobookshelf session'
@@ -280,6 +280,52 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     ok(elsewhere.id !== renewed.id && elsewhere.id !== taken.id, `which is not the old one (${elsewhere.username})`)
     ok((await api('PUT', 'Audiobooks/audiobookshelf', { url: inside(), apiKey: ABS_KEY }, admin)).status === 200, 'and goes back')
     ok((await accounts()).id === renewed.id && Math.round((await api('GET', `Audiobooks/items/${kafka.id}`)).data.progress?.currentTime) === 33, 'the old account and its progress are there again')
+
+    // Known recordings come from Audible through Audiobookshelf's metadata search: only reported, it is outside.
+    const editions = await api('GET', `Audiobooks/editions?title=${encodeURIComponent('Die Verwandlung')}&author=${encodeURIComponent('Franz Kafka')}&language=de`)
+    ok(editions.status === 200 && Array.isArray(editions.data), `known recordings answer (${editions.status})`)
+    note(`known recordings (outside metadata, not checked): ${editions.data.length} ${editions.data.every((r) => r.author?.includes('Kafka')) ? 'all by the author' : 'OTHER AUTHORS'}`)
+    const noAuthor = await api('GET', 'Audiobooks/editions?title=Die%20Verwandlung&language=de')
+    const noShop = await api('GET', 'Audiobooks/editions?title=Die%20Verwandlung&author=Franz%20Kafka&language=cs')
+    ok(noAuthor.data.length === 0 && noShop.data.length === 0, 'none without an author or an Audible shop for the language')
+
+    // Files gone: marked, not playable, and no longer "in the library" for requests.
+    docker('exec', abs, 'rm', '-rf', "/books/Lewis Carroll/Alice's Adventures in Wonderland")
+    await absCall('POST', `/api/libraries/${library.id}/scan`, undefined, rootToken)
+    let lost
+    for (let i = 0; i < 60 && !lost?.missing; i++) {
+      lost = (await api('GET', `Audiobooks/items/${aliceItem.id}`)).data
+      if (!lost?.missing) await wait(500)
+    }
+    ok(lost?.missing === true, `a book without files is marked (${JSON.stringify(lost?.missing)})`)
+    const listed = (await api('GET', 'Audiobooks/items?limit=100')).data.items.find((b) => b.id === aliceItem.id)
+    ok(listed?.missing === true, 'also in the list')
+    const unplayable = await api('POST', `Audiobooks/items/${aliceItem.id}/play`)
+    ok(unplayable.status === 409 && unplayable.data.message === 'Die Dateien dieses Hörbuchs fehlen auf dem Server', `and does not start (${unplayable.text})`)
+    rails(`Request.find(${alice.data.id}).book.update_columns(file_path: "/audiobooks/alice")`)
+    const requestAgain = await api('POST', 'Audiobooks/requests', { ...aliceBook, workId: 'ol:OL1000009W', language: 'en' })
+    ok(!['Das Hörbuch ist schon in der Bibliothek', 'Du hast dieses Hörbuch schon angefragt'].includes(requestAgain.data.message), `the plugin lets it be requested again (${requestAgain.status})`)
+    note(`Shelfarr on requesting it again: ${requestAgain.status} ${requestAgain.data.message ?? requestAgain.data.status}`)
+
+    // Deleting: only with Jellyfin's right to delete media, for everybody, with the files, playbacks end.
+    // The Radarr tests before gave the user the right, it is taken away first.
+    const policy = (await call('GET', `/Users/${userId}`, undefined, admin)).data.Policy
+    await call('POST', `/Users/${userId}/Policy`, { ...policy, EnableContentDeletion: false }, admin)
+    ok(!(await api('GET', `Audiobooks/items/${kafka.id}`)).data.canDelete, 'without the right no delete')
+    ok((await api('DELETE', `Audiobooks/items/${kafka.id}`)).status === 403, 'and the plugin refuses it (403)')
+    const granted = await call('POST', `/Users/${userId}/Policy`, { ...policy, EnableContentDeletion: true }, admin)
+    ok(granted.status === 204 && (await api('GET', `Audiobooks/items/${kafka.id}`)).data.canDelete === true, `with the right it may (${granted.status})`)
+    ok((await api('DELETE', 'Audiobooks/items/unknown-book')).status === 404, 'an unknown book is 404')
+    const running = await api('POST', `Audiobooks/items/${kafka.id}/play`, undefined, admin)
+    ok(running.status === 200 && (await fetch(`${base()}${running.data.tracks[0].url}`, { headers: { Range: 'bytes=0-9' } })).status === 206, 'someone else listens to it')
+    const removed = await api('DELETE', `Audiobooks/items/${kafka.id}`)
+    ok(removed.status === 204, `the user deletes it (${removed.status} ${removed.text})`)
+    ok((await fetch(`${base()}${running.data.tracks[0].url}`, { headers: { Range: 'bytes=0-9' } })).status === 404, 'the running playback ends')
+    ok((await api('GET', `Audiobooks/items/${kafka.id}`, undefined, admin)).status === 404, 'it is gone for everybody')
+    ok(docker('exec', abs, 'sh', '-c', 'find /books -name "*.wav" -path "*Verwandlung*" | wc -l') === '0', 'with its files')
+    const lostRemoved = await api('DELETE', `Audiobooks/items/${aliceItem.id}`)
+    ok(lostRemoved.status === 204, `a book without files can be removed too (${lostRemoved.status})`)
+    ok(!(await api('GET', `Audiobooks/requests/${alice.data.id}`)).data.itemId, 'its request points to nothing any more')
 
     // Keys and passwords never leave the server.
     const logs = docker('logs', name) + docker('logs', abs) + docker('logs', shelfarr)

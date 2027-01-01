@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   bookChapters,
+  hitFacts,
+  releaseFacts,
   bookLanguage,
   clock,
   foundState,
@@ -99,6 +101,19 @@ describe('bookChapters', () => {
     assert.deepEqual(chapters.map((c) => c.title), ['Prolog', 'Kapitel 2', 'Kapitel 3', 'Kapitel 4', 'Das Ende'])
   })
 
+  it('numbers chapters whose titles are only numbers', () => {
+    const numbered = bookChapters(['001', '002', '12', ' 4. ', '5 - 6'].map((title, i) => ({ start: i * 10, end: i * 10 + 10, title })), tracks)
+    assert.deepEqual(numbered.map((c) => c.title), ['Kapitel 1', 'Kapitel 2', 'Kapitel 3', 'Kapitel 4', 'Kapitel 5'])
+  })
+
+  it('keeps titles with a number in them and a single number among real titles', () => {
+    const titles = (list: string[]) => bookChapters(list.map((title, i) => ({ start: i * 10, end: i * 10 + 10, title })), tracks).map((c) => c.title)
+    assert.deepEqual(titles(['Kapitel 3', 'Teil 1984 beginnt', 'Élan', 'Глава']), ['Kapitel 3', 'Teil 1984 beginnt', 'Élan', 'Глава'])
+    assert.deepEqual(titles(['Erster Teil', '1984', 'Zweiter Teil']), ['Erster Teil', '1984', 'Zweiter Teil'])
+    assert.deepEqual(titles(['Erster Teil', '1984', '1985']), ['Erster Teil', 'Kapitel 2', 'Kapitel 3'])
+    assert.deepEqual(titles(['1984']), ['Kapitel 1'])
+  })
+
   it('takes the tracks as chapters when a book has none', () => {
     assert.deepEqual(bookChapters([], tracks), [
       { start: 0, end: 100, title: 'Kapitel 1' },
@@ -168,5 +183,42 @@ describe('clock, hours and bookLanguage', () => {
     assert.equal(bookLanguage('German'), 'Deutsch')
     assert.equal(bookLanguage('fr'), 'Französisch')
     assert.equal(bookLanguage('Klingonisch'), 'Klingonisch')
+  })
+})
+
+describe('hitFacts and releaseFacts', () => {
+  it('says what tells equal titles apart and names an unknown author', () => {
+    assert.deepEqual(hitFacts({}), { byline: 'Autor unbekannt', details: '', twins: undefined })
+    const facts = hitFacts({
+      author: 'Mary Shelley',
+      year: 1818,
+      series: 'Reihe',
+      seriesPosition: '2',
+      publishers: ['Verlag'],
+      sources: [{ name: 'Open Library' }],
+      twins: 2,
+    })
+    assert.deepEqual(facts, {
+      byline: 'Mary Shelley · 1818',
+      details: 'Reihe #2 · Verlag · Open Library',
+      twins: '2 gleiche Einträge zusammengefasst',
+    })
+  })
+
+  it('reads format, abridged and narrator only where the name says so', () => {
+    assert.deepEqual(releaseFacts('Fontane - Effi Briest (Hörbuch, ungekürzt) gelesen von Lena Brandt [M4B]'), {
+      format: 'M4B',
+      abridged: false,
+      narrator: 'Lena Brandt',
+    })
+    assert.deepEqual(releaseFacts('Effi.Briest.Gekuerzt.MP3'), { format: 'MP3', abridged: true, narrator: undefined })
+    assert.deepEqual(releaseFacts('Alice read by Tom Hale, unabridged 64kbps mp3'), {
+      format: 'MP3',
+      abridged: false,
+      narrator: 'Tom Hale',
+    })
+    assert.deepEqual(releaseFacts('Effi Briest [Hörspiel]'), { format: undefined, abridged: undefined, narrator: undefined })
+    assert.equal(releaseFacts('Something.mp3s').format, undefined)
+    assert.equal(releaseFacts('Moby Dick narrated by A B C D E F G').narrator, undefined)
   })
 })

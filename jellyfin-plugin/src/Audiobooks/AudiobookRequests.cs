@@ -31,6 +31,9 @@ public sealed class AudiobookRequests(Database db)
 
     public void SetItem(long id, string itemId) => db.Run($"UPDATE audiobook_requests SET item_id = {itemId} WHERE server = {Server} AND id = {id}");
 
+    /// <summary>The book was deleted: requests of it point to no item any more.</summary>
+    public void ClearItem(string itemId) => db.Run($"UPDATE audiobook_requests SET item_id = NULL WHERE server = {Server} AND item_id = {itemId}");
+
     public void SetCancelled(long id) => db.Run($"UPDATE audiobook_requests SET cancelled = 1 WHERE server = {Server} AND id = {id}");
 
     /// <summary>Requests of the Shelfarr that is connected now, with a condition on top.</summary>

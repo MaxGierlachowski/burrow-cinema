@@ -4,10 +4,12 @@ import {
   audiobooksSetUp,
   cancelAudiobookRequest,
   continueListening,
+  deleteAudiobook,
   defaultLanguage,
   getAudiobook,
   getAudiobookRequest,
   grabRelease,
+  knownRecordings,
   listAudiobookRequests,
   listAudiobooks,
   listReleases,
@@ -81,6 +83,17 @@ export function useAudiobook(session: Session, id: string) {
   return useQuery({ queryKey: ['audiobooks', 'item', id], queryFn: () => getAudiobook(session, id) })
 }
 
+/** Known recordings of a search hit, loaded only on its page, once per language. */
+export function useKnownRecordings(session: Session, work: { title: string; author?: string } | null | undefined, language: string) {
+  const { library } = useAudiobooksSetUp()
+  return useQuery({
+    queryKey: ['audiobooks', 'recordings', work?.title, work?.author, language],
+    queryFn: () => knownRecordings(session, work!, language),
+    enabled: library && !!work?.author,
+    staleTime: 60 * 60_000,
+  })
+}
+
 export function useAudiobookRequest(session: Session, id: number) {
   return useQuery({
     queryKey: ['audiobooks', 'request', id],
@@ -103,6 +116,12 @@ export function useAudiobookActions(session: Session) {
     grab: useMutation({
       mutationFn: ({ id, releaseId }: { id: number; releaseId: number }) => grabRelease(session, id, releaseId),
       onSettled: refresh,
+    }),
+    /** Deletes a book for everybody; the caller stops its playback first. The book's own page is dropped, not refetched. */
+    remove: useMutation({
+      mutationFn: (id: string) => deleteAudiobook(session, id),
+      onSuccess: (_, id) => client.removeQueries({ queryKey: ['audiobooks', 'item', id] }),
+      onSettled: () => client.invalidateQueries({ queryKey: ['audiobooks'], predicate: (q) => q.queryKey[1] !== 'item' }),
     }),
     finished: useMutation({
       mutationFn: ({ id, finished }: { id: string; finished: boolean }) => setFinished(session, id, finished),

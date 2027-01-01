@@ -28,7 +28,7 @@ Eintragen geht nur hier in Jellyfin. In Burrow Cinema gibt es dafür keine Felde
 
 ### Aktualisieren
 
-Jellyfin installiert neue Versionen selbst, wenn das für Plugins eingeschaltet ist, sonst unter **Dashboard**, **Plugins**. Danach Jellyfin neu starten. Auslosungen und geteilte Ordner brauchen mindestens Version 1.1, Hörbücher Version 1.2.
+Jellyfin installiert neue Versionen selbst, wenn das für Plugins eingeschaltet ist, sonst unter **Dashboard**, **Plugins**. Danach Jellyfin neu starten. Auslosungen und geteilte Ordner brauchen mindestens Version 1.1, Hörbücher Version 1.2. Hörbücher löschen, die Markierung fehlender Dateien und die bekannten Hörbuchfassungen kommen mit 1.3; mit älteren Versionen fehlen sie in der App einfach.
 
 ## Benutzen
 
@@ -89,6 +89,20 @@ Gezeigt werden nur Bibliotheken für Bücher und darin nur Bücher mit Audio. Po
 * Burrow Cinema spielt die Dateien direkt ab, ohne Umwandlung. Gängige Formate wie MP3, M4B, M4A, AAC, FLAC, Opus und WAV laufen auf allen Geräten. Was ein Gerät nicht abspielen kann, meldet die App, die Datei muss dann in Audiobookshelf umgewandelt werden (beim Buch unter **Bearbeiten**, **Werkzeuge**).
 * Die Tonspuren kommen über das Plugin mit einer zufälligen Wiedergabe ID in der Adresse, weil ein Audio Element im Browser keine Anmeldung mitschicken kann. Die ID gilt nur für diesen Benutzer, dieses Gerät und dieses Buch, endet mit der Wiedergabe oder nach sechs Stunden ohne Aufruf und ist kein Login.
 * Startet Audiobookshelf neu, öffnet das Plugin die Wiedergabe von selbst wieder. Der Fortschritt geht dabei nicht verloren.
+* Fehlen die Dateien eines Buchs (in Audiobookshelf als fehlend oder ungültig markiert), zeigt die App es mit „Datei fehlt auf dem Server“ und ohne Abspielen. Es zählt dann nicht als in der Bibliothek und lässt sich neu anfragen.
+
+### Löschen
+
+* Wer in Jellyfin Medien löschen darf, sieht auf der Seite eines Hörbuchs **Löschen**. Nach einer Bestätigung mit dem Titel entfernt das Plugin mit dem Key aus den Plugin Einstellungen den Eintrag und den Ordner mit den Dateien, für alle Benutzer. Laufende Wiedergaben des Buchs enden.
+* Audiobookshelf erlaubt das Löschen nur Konten mit dem Recht **Delete**. Root hat es immer, ein Admin nur, wenn es ihm gegeben wurde. Fehlt es, meldet die App das.
+* Audiobookshelf löscht erst den Eintrag und dann die Dateien und schreibt einen Fehler dabei nur ins eigene Log. Das Plugin sieht danach nach, ob der Ordner noch da ist, und die App sagt es dann: Ein späterer Scan würde das Buch wieder aufnehmen.
+* Shelfarr merkt sich geladene Bücher selbst und lehnt eine neue Anfrage dafür ab, auch wenn die Dateien weg sind. Über seine API lässt sich das nicht ändern. Die App sagt dann, dass ein Admin das Buch in Shelfarr unter **Bibliothek** entfernen muss.
+
+### Suche und bekannte Hörbuchfassungen
+
+* Die Treffer von Shelfarr zeigen Autor (oder „Autor unbekannt“), Jahr, Reihe, Verlag und Quelle. Passende Treffer mit Autor und Cover stehen oben, gleiche Einträge (gleicher Titel, Autor und Jahr) werden zu einem zusammengefasst.
+* Auf der Seite eines Treffers fragt das Plugin die Metadatensuche von Audiobookshelf nach bekannten Hörbuchfassungen in der gewählten Sprache (Audible des jeweiligen Landes, für Deutsch, Englisch, Französisch, Italienisch, Spanisch und Japanisch). Es zeigt nur Fassungen mit demselben Titel und Autor, wartet höchstens acht Sekunden und merkt sich die Antwort zwölf Stunden. Ohne Audiobookshelf oder ohne Antwort fehlt der Abschnitt einfach.
+* Dafür gehen Titel und Autor des Treffers vom Server über Audiobookshelf an Audible und Audnexus, nie direkt vom Gerät und nie in die Statistik der App. Das Plugin schreibt sie nicht ins Log; Audiobookshelf selbst nur auf der Stufe Debug.
 
 ## Claude verbinden
 
@@ -112,9 +126,10 @@ In Claude unter **Einstellungen**, **Connectors** einen eigenen Connector mit de
 | Hörbücher suchen, in einer Sprache anfragen, eigene Anfragen sehen, abbrechen und ein Release wählen | alle angemeldeten Benutzer |
 | Fremde Hörbuch Anfragen sehen oder abbrechen | Jellyfin Admins; andere sehen bei der Suche nur, dass es eine Anfrage in welcher Sprache gibt |
 | Hörbücher hören, Fortschritt und „Gehört“ setzen | alle angemeldeten Benutzer, jeder mit seinem eigenen Konto in Audiobookshelf |
+| Hörbücher löschen, mit den Dateien und für alle | wer in Jellyfin Medien löschen darf |
 | Zugänge eintragen oder trennen, Audiobookshelf Konten verknüpfen, alte Daten übernehmen | Jellyfin Admins |
 
-Das Recht zum Löschen steht in Jellyfin unter **Dashboard**, **Benutzer** beim jeweiligen Konto. Ein Recht nur für einzelne Bibliotheken zählt nicht, weil Radarr und Sonarr die Bibliotheken von Jellyfin nicht kennen. Änderungen gelten sofort, die App zeigt den Knopf „Dateien“ nach dem nächsten Start an.
+Das Recht zum Löschen steht in Jellyfin unter **Dashboard**, **Benutzer** beim jeweiligen Konto. Ein Recht nur für einzelne Bibliotheken zählt nicht, weil Radarr und Sonarr die Bibliotheken von Jellyfin nicht kennen. Änderungen gelten sofort, die App zeigt den Knopf „Dateien“ nach dem nächsten Start an. Für Hörbücher gilt dasselbe Recht.
 
 Radarr und Sonarr wissen nicht, welcher Benutzer etwas angefragt hat. Einen laufenden Download oder eine frische Anfrage kann deshalb auch ein anderer Benutzer abbrechen.
 

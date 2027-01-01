@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { Check, Headphones, Pause, Play, RotateCcw } from 'lucide-react-native'
+import { Check, Headphones, Pause, Play, RotateCcw, Trash2, TriangleAlert } from 'lucide-react-native'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Alert, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { bookChapters, bookLanguage, hours, type AudiobookDetail } from '@shared/audiobooks'
+import { formatSize } from '@shared/arr'
+import { bookChapters, bookLanguage, hours, FILES_LEFT, MISSING, MISSING_LABEL, type AudiobookDetail } from '@shared/audiobooks'
 import { useSession } from '@shared/hooks/useAuth'
+import { colors } from '@shared/theme'
 import { useAudiobook, useAudiobookActions } from '@shared/hooks/useAudiobooks'
 import { ChapterList } from '@/components/audiobooks/ChapterList'
 import { Cover, ProgressLine } from '@/components/audiobooks/parts'
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { track } from '@/lib/analytics'
+import { haptic } from '@/lib/haptics'
 import { listenBook, useListen } from '@/lib/listen'
 import { t } from '@shared/i18n'
 
@@ -26,6 +29,8 @@ function Facts({ book }: { book: AudiobookDetail }) {
     [t('Länge'), book.duration ? hours(book.duration) : undefined],
     [t('Sprache'), bookLanguage(book.language)],
     [t('Erschienen'), book.year],
+    [t('Verlag'), book.publisher],
+    [t('Größe'), formatSize(book.size)],
   ]
   return (
     <View className="gap-1.5">
@@ -61,7 +66,7 @@ export default function AudiobookScreen() {
   const session = useSession()
   const padding = useScreenPadding(120)
   const query = useAudiobook(session, id)
-  const { finished } = useAudiobookActions(session)
+  const { finished, remove } = useAudiobookActions(session)
   const { listener, state } = useListen()
 
   if (query.isLoading) {
@@ -96,11 +101,41 @@ export default function AudiobookScreen() {
     void listener.open(listenBook(book), { at })
   }
   const playChapter = (index: number) => {
+    if (book.missing) return void toast.error(MISSING)
     if (current && listener) {
       listener.jumpToChapter(index)
       if (!current.playing) void listener.play()
     } else listen(chapters[index].start)
   }
+  // Only after a confirmation that names the book: the files go for everybody.
+  const confirmDelete = () =>
+    Alert.alert(
+      t`„${book.title}“ löschen?`,
+      t('Die Dateien werden auf dem Server für alle gelöscht. Das lässt sich nicht rückgängig machen.'),
+      [
+        { text: t('Abbrechen'), style: 'cancel' },
+        {
+          text: t('Löschen'),
+          style: 'destructive',
+          onPress: async () => {
+            await listener?.forget(book.id)
+            remove.mutate(book.id, {
+              onSuccess: (result) => {
+                haptic.success()
+                if (result?.filesLeft) toast.warning(FILES_LEFT)
+                else toast.success(t`„${book.title}“ ist gelöscht`)
+                if (router.canGoBack()) router.back()
+                else router.replace('/audiobooks')
+              },
+              onError: (err) => {
+                haptic.error()
+                toast.error(err.message)
+              },
+            })
+          },
+        },
+      ],
+    )
   const toggleFinished = () =>
     finished.mutate({ id: book.id, finished: !book.progress?.isFinished }, { onError: (err) => toast.error(err.message) })
 
@@ -120,8 +155,17 @@ export default function AudiobookScreen() {
           </Text>
         </View>
       )}
+      {book.missing && (
+        <View className="flex-row gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+          <TriangleAlert size={20} color={colors.destructive} />
+          <View className="flex-1 gap-0.5">
+            <Text className="font-semibold text-destructive">{MISSING_LABEL}</Text>
+            <Text className="text-sm text-muted-foreground">{MISSING}</Text>
+          </View>
+        </View>
+      )}
       <View className="flex-row flex-wrap gap-2">
-        {current ? (
+        {book.missing ? null : current ? (
           <Button
             size="lg"
             icon={current.playing ? Pause : Play}
@@ -155,6 +199,11 @@ export default function AudiobookScreen() {
         >
           {book.progress?.isFinished ? t('Als ungehört markieren') : t('Als gehört markieren')}
         </Button>
+        {book.canDelete && (
+          <Button testID="audiobook-delete" size="lg" variant="destructive" icon={Trash2} loading={remove.isPending} onPress={confirmDelete}>
+            {t('Löschen')}
+          </Button>
+        )}
       </View>
       <Facts book={book} />
       {!!book.description && <Description text={book.description} />}

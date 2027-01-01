@@ -99,11 +99,14 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
     /// <summary>Audiobookshelf's ids are UUIDs, older ones li_ or aut_ and letters.</summary>
     public static bool IsId(string? id) => id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
-    /// <summary>Books that are only an ebook have no audio files.</summary>
+    /// <summary>Audiobookshelf knows the entry but its files are gone (isMissing) or unreadable (isInvalid).</summary>
+    public static bool IsMissing(JsonNode item) => item["isMissing"]?.GetValueKind() == System.Text.Json.JsonValueKind.True || item["isInvalid"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+
+    /// <summary>Books that are only an ebook have no audio files. A book whose files are gone counts, it is listed as missing.</summary>
     public static bool HasAudio(JsonNode item)
     {
         var media = item["media"];
-        return Upstream.Number(media?["numAudioFiles"]) > 0 || Upstream.Number(media?["numTracks"]) > 0
+        return IsMissing(item) || Upstream.Number(media?["numAudioFiles"]) > 0 || Upstream.Number(media?["numTracks"]) > 0
             || media?["tracks"] is JsonArray { Count: > 0 } || media?["audioFiles"] is JsonArray { Count: > 0 };
     }
 
@@ -327,7 +330,47 @@ public sealed class Audiobookshelf(IHttpClientFactory factory, Database db)
         }
     }
 
-    /// <summary>A call with the admin's key, only for accounts and keys. Null for a missing entry when allowed.</summary>
+    /// <summary>
+    /// Removes a book with its files (hard delete), with the admin's key: the users' own accounts may not delete. Only
+    /// books, never podcasts. Audiobookshelf removes the entry first and then the folder, and only logs when a file could
+    /// not be removed. So afterwards the folder is looked up: true when files are left, which a later scan brings back.
+    /// </summary>
+    public async Task<bool> Remove(string id, CancellationToken cancel)
+    {
+        var item = await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false);
+        if (item is null || Upstream.Text(item["mediaType"]) != "book")
+        {
+            throw new UserException(StatusCodes.Status404NotFound, "Hörbuch nicht gefunden");
+        }
+
+        var library = await Admin(HttpMethod.Get, $"libraries/{Upstream.Text(item["libraryId"])}", null, cancel, allowMissing: true).ConfigureAwait(false);
+        var folder = Upstream.Text((library?["folders"] as JsonArray ?? []).FirstOrDefault(f => Upstream.Text(f?["id"]) == Upstream.Text(item["folderId"]))?["fullPath"]);
+        var answer = await Upstream.Send(factory, App, HttpMethod.Delete, Url($"items/{id}?hard=1"), Server.ApiKey, null, cancel).ConfigureAwait(false);
+        if (answer.Status == StatusCodes.Status403Forbidden)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, "Der Audiobookshelf API Key im Burrow Cinema Plugin darf nicht löschen. Bitte in Audiobookshelf das Recht Löschen geben oder den Key von root nehmen");
+        }
+
+        if (!answer.Ok && answer.Status != StatusCodes.Status404NotFound)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, $"Audiobookshelf: Fehler {answer.Status}");
+        }
+
+        if (await Admin(HttpMethod.Get, $"items/{id}", null, cancel, allowMissing: true).ConfigureAwait(false) is not null)
+        {
+            throw new UserException(StatusCodes.Status502BadGateway, "Audiobookshelf hat das Hörbuch nicht gelöscht");
+        }
+
+        if (folder is null || Upstream.Text(item["relPath"]) is not { Length: > 0 } relPath)
+        {
+            return false;
+        }
+
+        var left = await Upstream.Send(factory, App, HttpMethod.Post, Url("filesystem/pathexists"), Server.ApiKey, new JsonObject { ["directory"] = relPath, ["folderPath"] = folder }, cancel).ConfigureAwait(false);
+        return left.Ok && left["exists"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+    }
+
+    /// <summary>A call with the admin's key, only for accounts, keys and deleting books. Null for a missing entry when allowed.</summary>
     private async Task<JsonNode?> Admin(HttpMethod method, string path, JsonNode? body, CancellationToken cancel, bool allowMissing = false)
     {
         var answer = await Upstream.Send(factory, App, method, Url(path), Server.ApiKey, body, cancel).ConfigureAwait(false);

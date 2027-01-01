@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { Headphones } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { STATUS_LABEL, type Audiobook, type AudiobookRequest } from '@shared/audiobooks'
+import { MISSING_LABEL, STATUS_LABEL, type Audiobook, type AudiobookRequest } from '@shared/audiobooks'
 import { colors } from '@shared/theme'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
@@ -45,13 +45,13 @@ export function ProgressLine({ value, className }: { value: number; className?: 
 
 export const bookHref = (id: string) => `/audiobooks/${encodeURIComponent(id)}` as const
 
-/** A book in a grid or row: cover, title, author and how far the user got. */
+/** A book in a grid or row: cover, title, author and how far the user got; marked when its files are gone. */
 export function BookCard({ book, width }: { book: Audiobook; width?: number }) {
   const progress = book.progress?.isFinished ? 1 : (book.progress?.progress ?? 0)
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[book.title, book.author].filter(Boolean).join(', ')}
+      accessibilityLabel={[book.title, book.author, book.missing && MISSING_LABEL].filter(Boolean).join(', ')}
       onPress={() => {
         haptic.tap()
         router.push(bookHref(book.id))
@@ -59,7 +59,7 @@ export function BookCard({ book, width }: { book: Audiobook; width?: number }) {
       className="gap-1.5 active:opacity-80"
       style={width ? { width } : { flex: 1 }}
     >
-      <Cover src={book.cover} title={book.title} />
+      <Cover src={book.cover} title={book.title} className={book.missing ? 'opacity-40' : undefined} />
       {progress > 0 && <ProgressLine value={progress} />}
       <Text className="text-sm font-medium" numberOfLines={2}>
         {book.title}
@@ -69,6 +69,7 @@ export function BookCard({ book, width }: { book: Audiobook; width?: number }) {
           {book.author}
         </Text>
       )}
+      {book.missing && <Text className="text-xs font-medium text-destructive">{MISSING_LABEL}</Text>}
     </Pressable>
   )
 }
