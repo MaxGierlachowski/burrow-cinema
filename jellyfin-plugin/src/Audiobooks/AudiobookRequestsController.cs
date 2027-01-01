@@ -45,8 +45,11 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
         var words = Matching.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var hits = (found?["results"] as JsonArray ?? []).OfType<JsonNode>()
             .Where(result => result["available_book_types"] is not JsonArray types || types.Any(type => Upstream.Text(type) == "audiobook"))
-            .Select((result, index) => (Result: result, Index: index))
-            .OrderByDescending(hit => Fit(hit.Result, words))
+            .Select((result, index) => (Result: result, Index: index, Fit: Fit(result, words)))
+            .OrderByDescending(hit => hit.Fit.Level)
+            .ThenBy(hit => hit.Fit.Extra)
+            .ThenByDescending(hit => Upstream.Text(hit.Result["author"]) is { Length: > 0 })
+            .ThenByDescending(hit => Upstream.Text(hit.Result["cover_url"]) is { Length: > 0 })
             .ThenBy(hit => hit.Index)
             .GroupBy(hit => Twin(hit.Result) ?? $"#{hit.Index}")
             .Select(group => View(group.First().Result, group.Count() - 1, library));
@@ -124,13 +127,43 @@ public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshe
         ["abridged"] = r["abridged"]?.GetValueKind() == System.Text.Json.JsonValueKind.True ? true : null,
     };
 
-    /// <summary>How well a hit fits: every word starts a word of title or author, then an author, then a cover.</summary>
-    private static int Fit(JsonNode result, string[] words)
+    /// <summary>
+    /// How well a hit fits the search. Level 3: the title is the search, also when the search adds the hit's author.
+    /// Level 2: the same up to a subtitle or a volume number. Level 1: every word starts a word of title or author,
+    /// with Extra the title words the search does not name. Extra stays 0 when the search names no whole title word (the
+    /// start of a title, an author), so Shelfarr's order holds there as before.
+    /// </summary>
+    private static (int Level, int Extra) Fit(JsonNode result, string[] words)
     {
-        var text = $" {Matching.Normalize($"{Upstream.Text(result["title"])} {Upstream.Text(result["author"])}")} ";
-        var all = words.All(word => text.Contains($" {word}", StringComparison.Ordinal));
-        return (all ? 4 : 0) + (Upstream.Text(result["author"]) is { Length: > 0 } ? 2 : 0) + (Upstream.Text(result["cover_url"]) is { Length: > 0 } ? 1 : 0);
+        string[] Words(string text) => Matching.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var text = Upstream.Text(result["title"]) ?? string.Empty;
+        var (title, author) = (Words(text), Words(Upstream.Text(result["author"]) ?? string.Empty));
+        var rest = words.Where(word => !author.Contains(word)).ToArray();
+        string[][] searches = rest.Length < words.Length && rest.Length > 0 ? [words, rest] : [words];
+        if (searches.Any(title.SequenceEqual))
+        {
+            return (3, 0);
+        }
+
+        var main = Words(Subtitle().Split(text, 2)[0]);
+        bool Volume(string[] search) => title.Take(search.Length).SequenceEqual(search) && title.Length - search.Length is 1 or 2 && title.Skip(search.Length).Any(word => word.Any(char.IsDigit));
+        if (searches.Any(search => main.SequenceEqual(search) || Volume(search)))
+        {
+            return (2, 0);
+        }
+
+        var all = $" {string.Join(' ', title.Concat(author))}";
+        if (!words.All(word => all.Contains($" {word}", StringComparison.Ordinal)))
+        {
+            return (0, 0);
+        }
+
+        var named = title.Count(words.Contains);
+        return (1, named == 0 ? 0 : title.Length - named);
     }
+
+    [GeneratedRegex(@":|\s[-\u2013\u2014]\s|\(")]
+    private static partial Regex Subtitle();
 
     /// <summary>The key of obvious twins: same title, author and year, all known. Null keeps the hit on its own.</summary>
     private static string? Twin(JsonNode result)

@@ -5,6 +5,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,6 +14,36 @@ const SHELFARR_IMAGE = 'ghcr.io/pedro-revez-silva/shelfarr:2026.12.14.1'
 const ROOT_PASSWORD = 'root-marker-pw-4e2b'
 const REOPENED = 'Reopened an Audiobookshelf session'
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Invented search hits for the order of the search, in Shelfarr's order. */
+const hit = (id, title, author, year = 2001) => ({ work_id: `ol:OL${id}W`, title, author, year, cover_url: `https://covers.example/${id}.jpg` })
+const GUIDES = [
+  hit(91, 'Der gläserne Leuchtturm. Kopiervorlagen und Materialien', 'Petra Lehr'),
+  hit(92, 'Der gläserne Leuchtturm. Mit Materialien zur Lektüre', 'Uwe Kurs'),
+  { ...hit(93, 'Der gläserne Leuchtturm', null, 1950), author: null },
+  hit(94, 'Lektürehilfe: Der gläserne Leuchtturm', 'Nora Fach'),
+  hit(95, 'Der Gläserne Leuchtturm!', 'Ida Brenner', 1950),
+  hit(96, 'Der gläserne Leuchtturm', 'Ida Brenner', 1950),
+]
+const HARBOUR = [
+  hit(81, 'Nebelhafen in Zahlen und Bildern', 'Karl Stat'),
+  hit(82, 'Handbuch Nebelhafen', 'Eva Rat'),
+  hit(83, 'Nebelhafen Band 2', 'Ole Sand', 1990),
+  hit(84, 'Nebelhafen: Ein Roman', 'Ole Sand', 1988),
+]
+/** Just enough of Shelfarr's API for the plugin's connection test and its search. */
+async function fakeShelfarr() {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://fake')
+    const send = (data, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
+    if (url.pathname === '/api/v1/requests') return send({ requests: [] })
+    if (url.pathname !== '/api/v1/search') return send({ errors: ['Not found'] }, 404)
+    const q = url.searchParams.get('q') ?? ''
+    send({ results: /leuchtturm/i.test(q) ? GUIDES : /nebel/i.test(q) ? HARBOUR : [] })
+  }).listen(0, '0.0.0.0')
+  await new Promise((resolve) => server.once('listening', resolve))
+  return server
+}
 
 /** A mono 16 bit WAV of a tone. */
 function tone(seconds, hz, rate = 8000) {
@@ -118,6 +149,26 @@ export async function checkAudiobooks({ base, call, ok, docker, name, admin, use
     const status = await api('GET', 'Arr')
     ok(status.data.shelfarr && !status.data.shelfarr.url && !status.data.audiobookshelf, `status for a user (${status.text})`)
     ok((await api('GET', 'Arr', undefined, admin)).data.shelfarr.url === SHELFARR, 'the admin sees the address')
+
+    // The order of hits, against invented hits: the exact title first, study guides about it behind.
+    const fake = await fakeShelfarr()
+    try {
+      ok((await api('PUT', 'Audiobooks/shelfarr', { url: `http://${HOST}:${fake.address().port}`, apiKey: 'shf_fake' }, admin)).status === 200, 'a fake Shelfarr for the order')
+      const order = async (q) => (await api('GET', `Audiobooks/search?q=${encodeURIComponent(q)}`)).data
+      const ids = (hits) => hits.map((h) => h.workId.replace(/\D/g, '')).join(' ')
+      const guides = await order('Der gläserne Leuchtturm')
+      ok(ids(guides) === '95 93 94 91 92', `the exact title beats study guides, without an author second (${ids(guides)})`)
+      ok(guides[0].twins === 1 && guides[0].workId === 'ol:OL95W', 'twins are grouped, the shown hit is the one requested')
+      ok(ids(await order('der glaserne leuchtturm brenner')) === '95 91 92 94 93', 'also with the author in the search, a hit without an author last')
+      ok(ids(await order('Ida Brenner Der gläserne Leuchtturm')).startsWith('95 '), 'also with the author first')
+      const harbour = await order('Nebelhafen')
+      ok(ids(harbour) === '83 84 82 81', `subtitles and volumes next, then fewer extra words (${ids(harbour)})`)
+      ok(ids(await order('Nebel')) === '81 82 83 84', 'the start of a title keeps Shelfarr\'s order')
+      ok(ids(await order('Ole Sand')) === '83 84 81 82', 'an author search puts that author first, in Shelfarr\'s order')
+    } finally {
+      fake.close()
+    }
+    ok((await api('PUT', 'Audiobooks/shelfarr', { url: SHELFARR, apiKey: full }, admin)).status === 200, 'the real Shelfarr again')
 
     const found = await api('GET', 'Audiobooks/search?q=Effi%20Briest')
     note(`Shelfarr search (outside metadata, not checked): ${found.status} ${found.data.length ?? ''}`)
