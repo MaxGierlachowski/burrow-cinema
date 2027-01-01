@@ -39,6 +39,8 @@ has its own project "Burrow Cinema" there with a write client:
 | `playback_started` | `type` (movie, episode, other), `player` (exo, mpv, avplayer, aether), `method` (DirectPlay, DirectStream, Transcode) | Player started a title (not on retries) |
 | `request_made` | `service` (radarr, sonarr), `scope` (movie, series, season, episode), `download`, `change` (other quality profile), `from_player` | Title requested in Radarr or Sonarr |
 | `download_started` | `service` | A release picked under "Version wählen" goes to Radarr or Sonarr |
+| `audiobook_started` | `resumed` (true when a saved position existed) | Audiobook started from its page (not on chapter jumps or resuming from the mini player) |
+| `audiobook_requested` | `language` (ISO code such as `de`, `en`) | Audiobook requested in Shelfarr. Never a title, author or search term |
 | `draw_created` | `type` (movie, series, mixed), `source` (folder, library), `titles`, `invited` (counts) | Draw created |
 | `draw_completed` | | Draw ended by hand |
 
