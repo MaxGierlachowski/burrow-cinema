@@ -699,8 +699,15 @@ def audiobooks():
     tap(hit[0])
     if not check('audiobooks: details offer Anhören', wait_for('Anhören', 15), str(texts()[:20])):
         return to_tabs()
-    check('audiobooks: details list the chapters', starts('Kapitel 1: Erstes Kapitel'), str(texts()[:30]))
     shot('audiobooks-details')
+    # More facts (publisher, size) can push the chapters below the screen.
+    swipes = 0
+    while not starts('Kapitel 1: Erstes Kapitel') and swipes < 3:
+        swipe(up=True)
+        swipes += 1
+    check('audiobooks: details list the chapters', starts('Kapitel 1: Erstes Kapitel'), str(texts()[:30]))
+    for _ in range(swipes):
+        swipe(up=False)
     since = int(time.time() * 1000)
     tap_text('Anhören')
     started = wait_report(lambda r: [e for e in book_syncs(r) if e['at'] >= since], 25)
