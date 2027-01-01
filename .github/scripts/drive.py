@@ -726,6 +726,8 @@ def audiobooks():
         if check('audiobooks: mini player shows', close, str(texts()[:20])):
             tap(close[0])
             check('audiobooks: close reported', wait_report(lambda r: [e for e in book_syncs(r) if e['part'] == 'close'], 15), str(book_syncs()[-3:]))
+    if not [e for e in book_syncs() if e['part'] == 'close']:  # a book left playing keeps the screen busy for the next steps
+        key('KEYCODE_MEDIA_PAUSE', pause=2)
     to_tabs()
 
 

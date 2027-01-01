@@ -63,7 +63,7 @@ export function createListenEngine(onStatus: (status: EngineStatus) => void): Li
       unload()
       // Only while a book is loaded: films set up the audio session themselves and stop in the background.
       void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => undefined)
-      playlist = createAudioPlaylist({ sources: tracks.map((track) => ({ uri: track.url })), updateInterval: 500 })
+      playlist = createAudioPlaylist({ sources: tracks.map((track) => ({ uri: track.url })), updateInterval: 1000 })
       subscription = playlist.addListener('playlistStatusUpdate', onUpdate)
       playlist.playbackRate = rate
       seek(at.track, at.offset)
