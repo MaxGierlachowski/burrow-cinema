@@ -124,6 +124,10 @@ export class Listener {
   private reporting: Promise<void> | null = null
   private again = false
   private restartedAt = -Infinity
+  /** A restart is waiting for the plugin: the engine's reports of the old stream are ignored meanwhile. */
+  private restarting = false
+  /** The stream failed and could not be opened again (offline, say): play and coming back try again. */
+  private broken: { play: boolean } | null = null
   /** A seek the engine has not reported yet: reports of the old place are ignored for a moment. */
   private expect: { position: number; until: number } | null = null
   private chapter = -1
@@ -239,11 +243,16 @@ export class Listener {
 
   /** The engine's state; drives the position, the time listened, the reports and the sleep timer. */
   status(s: EngineStatus) {
-    if (!this.playback || this.state.phase !== 'ready') return
+    if (!this.playback || this.state.phase !== 'ready' || this.restarting || this.broken) return
     if (s.error) {
-      // An expired playback also fails the stream: open it again once before blaming the format.
-      if (this.deps.now() - this.restartedAt > RESTART_PAUSE) return void this.restart()
-      this.set({ phase: 'error', playing: false, error: t`Wiedergabe nicht möglich: ${s.error}` })
+      // An expired playback also fails the stream: open it again once, keeping the wish to play (the engine may
+      // already report playing false along with the error).
+      if (this.deps.now() - this.restartedAt > RESTART_PAUSE) return void this.restart({ play: this.state.playing, stream: true })
+      // Failed again right after that: stop here and keep the book; play tries once more.
+      this.broken = { play: this.state.playing }
+      this.last = null
+      this.set({ playing: false, buffering: false, error: t`Wiedergabe nicht möglich: ${s.error}` })
+      void this.report()
       return
     }
     const now = this.deps.now()
@@ -295,7 +304,7 @@ export class Listener {
       } catch (err) {
         if (generation !== this.generation) return
         this.listened += listened
-        if (statusOf(err) === 404) await this.restart()
+        if (statusOf(err) === 404) await this.restart({ play: this.state.playing, stream: false })
         else this.keep(book.id, position)
       } finally {
         this.reporting = null
@@ -308,24 +317,52 @@ export class Listener {
     return this.reporting
   }
 
-  /** Opens the playback again where it is now, without a jump and at most once in a while. */
-  private async restart() {
+  /**
+   * Opens the playback again where it is now, without a jump and at most once in a while (force: the user asked).
+   * stream: the engine's stream failed, so a failure here stops the book until play or coming back tries again.
+   */
+  private async restart({ play, stream, force = false }: { play: boolean; stream: boolean; force?: boolean }) {
     const book = this.state.book
-    if (!book || this.deps.now() - this.restartedAt < RESTART_PAUSE) return
+    if (!book || this.restarting || (!force && this.deps.now() - this.restartedAt < RESTART_PAUSE)) return
     this.restartedAt = this.deps.now()
+    this.restarting = true
     const generation = this.generation
+    if (stream) this.set({ playing: play, buffering: play })
     try {
       const playback = await this.deps.api.start(book.id)
       if (generation !== this.generation) return
       this.playback = playback
+      this.broken = null
       const spot = trackAt(playback.tracks, this.state.position)
       this.track = spot.track
       this.last = null
-      this.deps.engine.load(playback.tracks, spot, this.state.playing, this.state.rate, this.lockScreen())
+      this.expect = null
+      // Play or pause while the plugin answered count: the state has the latest wish.
+      const playNow = this.state.playing
+      this.set({ buffering: false, error: null })
+      this.deps.engine.load(playback.tracks, spot, playNow, this.state.rate, this.lockScreen())
+      if (playNow && stream) this.deps.onPlay?.()
       this.again = true
-    } catch {
-      if (generation === this.generation) this.keep(book.id, this.state.position)
+    } catch (err) {
+      if (generation !== this.generation) return
+      this.keep(book.id, this.state.position)
+      if (!stream) return
+      this.broken = { play: this.state.playing }
+      this.deps.engine.pause()
+      const offline = statusOf(err) === undefined
+      this.set({
+        playing: false,
+        buffering: false,
+        error: offline ? t`Keine Verbindung zum Server. Die Stelle ist gespeichert, Abspielen versucht es noch einmal.` : message(err),
+      })
+    } finally {
+      if (generation === this.generation) this.restarting = false
     }
+  }
+
+  /** Back in the app (or online again): a book stopped by a failed stream tries again, playing if it was. */
+  foreground = () => {
+    if (this.broken && this.state.phase === 'ready') void this.restart({ play: this.broken.play, stream: true, force: true })
   }
 
   /** After network loss: a newer position from another device wins over the one kept here. */
@@ -347,6 +384,8 @@ export class Listener {
   async play() {
     if (!this.playback || this.state.phase !== 'ready') return
     await this.reconcile()
+    if (this.restarting) return this.set({ playing: true })
+    if (this.broken) return this.restart({ play: true, stream: true, force: true })
     this.deps.engine.play()
     this.last = null
     this.set({ playing: true })
@@ -355,6 +394,7 @@ export class Listener {
 
   pause() {
     if (!this.playback) return
+    if (this.broken) this.broken = { play: false }
     this.deps.engine.pause()
     this.last = null
     this.set({ playing: false })
@@ -434,6 +474,8 @@ export class Listener {
     this.reporting = null
     this.again = false
     this.expect = null
+    this.restarting = false
+    this.broken = null
     this.deps.engine.unload()
     this.set({ ...IDLE, rate })
     if (!playback || !book || forget) return

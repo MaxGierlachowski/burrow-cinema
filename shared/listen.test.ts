@@ -55,9 +55,12 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
   }
   const fail = { sync: null as null | (() => Error), start: null as null | (() => Error), progress: null as null | (() => Error) }
   let serverProgress: Progress | null = progress
+  /** A slow plugin: start waits until the test lets it go. */
+  const slow = { start: null as null | Promise<void> }
   const api = {
     start: async (itemId: string): Promise<Playback> => {
       calls.push({ kind: 'start', args: [itemId] })
+      if (slow.start) await slow.start
       if (fail.start) throw fail.start()
       return { id: `p${++ids}`, itemId, currentTime: serverTime, duration: 300, tracks: TRACKS, chapters: [] }
     },
@@ -109,6 +112,7 @@ function setup({ progress = null as Progress | null, serverTime = 0, storage = n
     calls,
     engine,
     fail,
+    slow,
     storage,
     tick,
     syncs: () => calls.filter((c) => c.kind === 'sync'),
@@ -337,6 +341,117 @@ describe('Listener', () => {
     for (let i = 0; i < 5; i++) await flush()
     assert.equal(t.calls.filter((c) => c.kind === 'start').length, 2)
     assert.equal(t.syncs().at(-1)!.args[0], 'p2')
+  })
+
+  it('ignores repeated error reports while a slow restart runs and keeps playing after it', async () => {
+    const t = setup()
+    await t.listener.open(book())
+    for (let i = 0; i < 10; i++) await t.tick(500)
+    let release = () => undefined as void
+    t.slow.start = new Promise<void>((resolve) => (release = resolve))
+    // The engine repeats its error about every second, with playing false, while start is still waiting.
+    for (let i = 0; i < 4; i++) await t.tick(1000, { position: 5, playing: false, error: 'stream failed' })
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 2)
+    assert.equal(t.listener.getState().phase, 'ready')
+    assert.equal(t.listener.getState().playing, true)
+    release()
+    await flush()
+    await flush()
+    const state = t.listener.getState()
+    assert.deepEqual(t.engine.loads.at(-1), { at: { track: 0, offset: 5 }, play: true })
+    assert.equal(state.playing, true)
+    assert.equal(state.error, null)
+    assert.equal(state.position, 5)
+  })
+
+  it('keeps the wish to play when the engine reports playing false along with the error', async () => {
+    const t = setup()
+    await t.listener.open(book())
+    for (let i = 0; i < 4; i++) await t.tick(500)
+    await t.tick(500, { playing: false, error: 'stream failed' })
+    await flush()
+    assert.deepEqual(t.engine.loads.at(-1)?.play, true)
+    assert.equal(t.listener.getState().playing, true)
+    assert.equal(t.listener.getState().error, null)
+  })
+
+  it('keeps book and place when the restart fails offline, and play tries again', async () => {
+    const t = setup()
+    await t.listener.open(book())
+    for (let i = 0; i < 20; i++) await t.tick(500)
+    t.fail.start = offline
+    t.fail.sync = offline
+    await t.tick(500, { position: 10, playing: false, error: 'stream failed' })
+    await flush()
+    let state = t.listener.getState()
+    assert.equal(state.phase, 'ready')
+    assert.equal(state.playing, false)
+    assert.equal(state.position, 10)
+    assert.match(state.error!, /Keine Verbindung/)
+    assert.equal((t.storage.get('bc.listen.pending.u1') as Record<string, { position: number }>).b1.position, 10)
+    // More reports of the dead stream change nothing and start nothing.
+    for (let i = 0; i < 3; i++) await t.tick(1000, { position: 10, playing: false, error: 'stream failed' })
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 2)
+    // Still offline: play tries, fails, the book stays.
+    await t.listener.play()
+    await flush()
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 3)
+    assert.match(t.listener.getState().error!, /Keine Verbindung/)
+    // Back online: play opens it again at the same place and plays.
+    t.fail.start = null
+    t.fail.sync = null
+    await t.listener.play()
+    await flush()
+    state = t.listener.getState()
+    assert.deepEqual(t.engine.loads.at(-1), { at: { track: 0, offset: 10 }, play: true })
+    assert.equal(state.playing, true)
+    assert.equal(state.error, null)
+  })
+
+  it('tries again when the app comes back, playing only if it was', async () => {
+    const t = setup()
+    await t.listener.open(book())
+    for (let i = 0; i < 4; i++) await t.tick(500)
+    t.fail.start = offline
+    await t.tick(500, { error: 'stream failed' })
+    await flush()
+    t.fail.start = null
+    t.listener.foreground()
+    await flush()
+    assert.deepEqual(t.engine.loads.at(-1)?.play, true)
+    assert.equal(t.listener.getState().error, null)
+
+    // Paused by the user while stopped: coming back only loads it.
+    await t.tick(31_000, { error: 'stream failed' })
+    await flush()
+    t.fail.start = offline
+    await t.tick(500, { error: 'stream failed' })
+    await flush()
+    assert.ok(t.listener.getState().error)
+    t.listener.pause()
+    t.fail.start = null
+    t.listener.foreground()
+    await flush()
+    assert.deepEqual(t.engine.loads.at(-1)?.play, false)
+    assert.equal(t.listener.getState().playing, false)
+  })
+
+  it('stops with a message when the stream fails again right after a restart; play tries once more', async () => {
+    const t = setup()
+    await t.listener.open(book())
+    for (let i = 0; i < 4; i++) await t.tick(500)
+    await t.tick(500, { error: 'decoder failed' })
+    await flush()
+    await t.tick(1000, { error: 'decoder failed' })
+    const state = t.listener.getState()
+    assert.equal(state.phase, 'ready')
+    assert.equal(state.playing, false)
+    assert.match(state.error!, /decoder failed/)
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 2)
+    await t.listener.play()
+    await flush()
+    assert.equal(t.calls.filter((c) => c.kind === 'start').length, 3)
+    assert.equal(t.listener.getState().error, null)
   })
 
   it('stops after the minutes of the sleep timer and at the end of the chapter', async () => {

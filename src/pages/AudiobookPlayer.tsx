@@ -84,7 +84,7 @@ export default function AudiobookPlayer() {
             Kapitel {index + 1}: {chapter.title}
           </button>
         )}
-        {state.phase === 'error' && (
+        {state.error && (
           <p role="alert" className="text-sm text-destructive">
             {state.error}
           </p>

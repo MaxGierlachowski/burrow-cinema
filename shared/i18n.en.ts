@@ -977,6 +977,7 @@ export const en: Record<string, string> = {
   'Hörbücher': 'Audiobooks',
   'Dieses Gerät kann das Format {0} nicht abspielen. Der Admin kann das Hörbuch in Audiobookshelf umwandeln.': 'This device cannot play the format {0}. The admin can convert the audiobook in Audiobookshelf.',
   'Wiedergabe nicht möglich: {0}': 'Cannot play: {0}',
+  'Keine Verbindung zum Server. Die Stelle ist gespeichert, Abspielen versucht es noch einmal.': 'No connection to the server. Your place is saved, play tries again.',
   'In der Bibliothek{0}': 'In the library{0}',
   'Von dir angefragt{0}': 'Requested by you{0}',
   'Schon angefragt{0}': 'Already requested{0}',

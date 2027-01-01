@@ -3,7 +3,7 @@ import { ChevronDown, ListOrdered, Moon, Pause, Play, RotateCcw, RotateCw, SkipB
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { chapterAt, clock, seekRange } from '@shared/audiobooks'
+import { chapterAt, seekRange } from '@shared/audiobooks'
 import { RATES, SLEEP_MINUTES, type ListenState } from '@shared/listen'
 import { colors } from '@shared/theme'
 import { ChapterList } from '@/components/audiobooks/ChapterList'
@@ -147,7 +147,7 @@ export default function AudiobookPlayer() {
             </Text>
           </Pressable>
         )}
-        {state.phase === 'error' && (
+        {!!state.error && (
           <Text accessibilityLiveRegion="assertive" className="text-sm text-destructive">
             {state.error}
           </Text>
@@ -162,10 +162,6 @@ export default function AudiobookPlayer() {
           step={30}
           onSeek={(seconds) => listener.seekTo(range.start + seconds)}
         />
-        <View className="flex-row justify-between">
-          <Text className="text-xs tabular-nums text-muted-foreground">{clock(inRange)}</Text>
-          <Text className="text-xs tabular-nums text-muted-foreground">-{clock(Math.max(0, length - inRange) / state.rate)}</Text>
-        </View>
         {book.chapters.length > 0 && (
           <Segmented
             value={wholeBook ? 'book' : 'chapter'}
