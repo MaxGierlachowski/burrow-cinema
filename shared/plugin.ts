@@ -5,11 +5,15 @@ import { load, save } from './storage'
 
 /**
  * The Burrow Cinema plugin of the Jellyfin server (jellyfin-plugin/). An admin enters Radarr, Sonarr and TMDB there
- * once; the apps never see a key. It also keeps draws, shared folders and swipe answers, and answers Claude (MCP).
+ * once; the apps never see a key. It also keeps draws, shared folders and swipe answers, answers Claude (MCP) and
+ * brings audiobooks from Shelfarr and Audiobookshelf (shared/audiobooks.ts).
  */
 export type Plugin = Record<ArrKind, object | null> & {
   /** TMDB is set up. Missing in version 1.0, which only knows Radarr and Sonarr. */
   tmdb?: boolean
+  /** Audiobook requests (Shelfarr) and the audiobook library (Audiobookshelf). Missing before version 1.2. */
+  shelfarr?: { url?: string } | null
+  audiobookshelf?: { url?: string } | null
   isAdmin: boolean
   /** The user may delete media in Jellyfin, so also files in Radarr and Sonarr. */
   canDelete: boolean

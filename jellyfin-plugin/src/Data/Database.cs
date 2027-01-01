@@ -114,6 +114,40 @@ public sealed class Database : IDisposable
           jellyfin_token TEXT NOT NULL,
           expires_at INTEGER NOT NULL
         );
+
+        -- Audiobooks. Shelfarr makes every request as one user and does not say for whom, so the plugin remembers it
+        -- (server is the Shelfarr address, ids are only unique there). item_id is the Audiobookshelf item once found.
+        CREATE TABLE IF NOT EXISTS audiobook_requests (
+          server TEXT NOT NULL,
+          id INTEGER NOT NULL,
+          user_id TEXT NOT NULL,
+          user_name TEXT NOT NULL,
+          work_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          author TEXT,
+          language TEXT NOT NULL,
+          cover TEXT,
+          year INTEGER,
+          item_id TEXT,
+          cancelled INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (server, id)
+        );
+        CREATE INDEX IF NOT EXISTS audiobook_requests_by_user ON audiobook_requests (user_id);
+        -- The Audiobookshelf account of each Jellyfin user and its own API key, so progress never mixes. server is the
+        -- Audiobookshelf address: keys and accounts only exist there. linked is 1 when an admin linked an account that
+        -- already existed; own_abs_user_id keeps the account the plugin created, to go back to it.
+        CREATE TABLE IF NOT EXISTS audiobook_accounts (
+          server TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          abs_user_id TEXT NOT NULL,
+          key_id TEXT NOT NULL,
+          api_key TEXT NOT NULL,
+          linked INTEGER NOT NULL,
+          own_abs_user_id TEXT,
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (server, user_id)
+        );
         """;
 
     private readonly Lock gate = new();

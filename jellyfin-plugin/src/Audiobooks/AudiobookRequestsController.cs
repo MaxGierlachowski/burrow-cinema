@@ -1,0 +1,251 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.BurrowCinema;
+
+public sealed record NewAudiobook(string? WorkId, string? Title, string? Author, string? Language, string? Cover, int? Year, string? Series, string? SeriesPosition);
+
+public sealed record GrabRequest(long ReleaseId);
+
+/// <summary>
+/// Searching and requesting audiobooks through Shelfarr. Every user sees, cancels and grabs only their own requests
+/// (an admin all of them); the plugin knows whose a request is, Shelfarr does not.
+/// </summary>
+[Authorize]
+[Route("BurrowCinema/Audiobooks")]
+[RequestSizeLimit(16_384)]
+public partial class AudiobookRequestsController(Shelfarr shelfarr, Audiobookshelf abs, AudiobookRequests requests) : BurrowController
+{
+    /// <summary>When a finished request was last matched against the library, so the search does not run on every list.</summary>
+    private static readonly ConcurrentDictionary<long, DateTimeOffset> Matched = new();
+
+    /// <summary>Shelfarr's states in which a request is over without a book.</summary>
+    private static readonly string[] Ended = ["failed", "not_found"];
+
+    /// <summary>Books to request. Each says whether it is already requested or in the library.</summary>
+    [HttpGet("search")]
+    public async Task<ActionResult> Search(string? q, int limit = 20, CancellationToken cancel = default)
+    {
+        var text = q?.Trim() ?? string.Empty;
+        if (text.Length is 0 or > 200)
+        {
+            return Message(StatusCodes.Status400BadRequest, "Suchbegriff fehlt");
+        }
+
+        var found = await shelfarr.Call(HttpMethod.Get, $"search?q={Uri.EscapeDataString(text)}&limit={Math.Clamp(limit, 1, 20)}", null, cancel).ConfigureAwait(false);
+        var library = await Library(text, cancel).ConfigureAwait(false);
+        var results = (found?["results"] as JsonArray ?? []).OfType<JsonNode>()
+            .Where(result => result["available_book_types"] is not JsonArray types || types.Any(type => Upstream.Text(type) == "audiobook"))
+            .Select(result =>
+            {
+                var (workId, title, author) = (Upstream.Text(result["work_id"]) ?? string.Empty, Upstream.Text(result["title"]) ?? string.Empty, Upstream.Text(result["author"]));
+                return new JsonObject
+                {
+                    ["workId"] = workId,
+                    ["title"] = title,
+                    ["author"] = author,
+                    ["year"] = result["year"]?.DeepClone(),
+                    ["cover"] = Upstream.Text(result["cover_url"]),
+                    ["series"] = Upstream.Text(result["series_name"]),
+                    ["seriesPosition"] = result["series_position"]?.ToString(),
+                    ["requests"] = new JsonArray([.. requests.ForWork(workId).Where(r => !r.Cancelled).Select(r => new JsonObject
+                    {
+                        ["id"] = r.UserId == Me.Id ? r.Id : null, ["language"] = r.Language, ["mine"] = r.UserId == Me.Id,
+                    })]),
+                    ["inLibrary"] = new JsonArray([.. Matching.Same(library, title, author).Select(c => new JsonObject { ["id"] = c.Id, ["language"] = Matching.LanguageCode(c.Language) })]),
+                };
+            });
+        return Json(results);
+    }
+
+    /// <summary>Requests an audiobook in one language. Refused when it is already requested or in the library.</summary>
+    [HttpPost("requests")]
+    public async Task<ActionResult> Create(CancellationToken cancel)
+    {
+        var book = await Body<NewAudiobook>().ConfigureAwait(false);
+        var (workId, title, author) = (book.WorkId?.Trim() ?? string.Empty, book.Title?.Trim() ?? string.Empty, book.Author?.Trim());
+        if (!WorkId().IsMatch(workId) || title.Length is 0 or > 300 || author?.Length > 300)
+        {
+            return Message(StatusCodes.Status400BadRequest, "Titel fehlt");
+        }
+
+        if (!Matching.IsLanguage(book.Language))
+        {
+            return Message(StatusCodes.Status400BadRequest, "Bitte eine Sprache wählen");
+        }
+
+        var cover = Uri.TryCreate(book.Cover, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && book.Cover!.Length < 1000 ? book.Cover : null;
+        await RefuseDuplicate(workId, title, author, book.Language!, cancel).ConfigureAwait(false);
+
+        var body = new JsonObject
+        {
+            ["work_id"] = workId, ["book_type"] = "audiobook", ["title"] = title, ["author"] = author, ["language"] = book.Language,
+            ["cover_url"] = cover, ["year"] = book.Year, ["series"] = book.Series, ["series_position"] = book.SeriesPosition,
+            ["external_source"] = "burrow-cinema", ["notes"] = $"Burrow Cinema: {Me.Name}",
+        };
+        var created = await shelfarr.Call(HttpMethod.Post, "requests", body, cancel).ConfigureAwait(false);
+        var made = created?["requests"]?[0] ?? throw new UserException(StatusCodes.Status502BadGateway, "Shelfarr hat keine Anfrage angelegt");
+        var stored = new StoredRequest(made["id"]!.GetValue<long>(), Me.Id, Me.Name, workId, title, author, book.Language!, cover, book.Year, null, false, Database.Now);
+        requests.Add(stored);
+        return Json(View(stored, made), StatusCodes.Status201Created);
+    }
+
+    /// <summary>The user's requests with their state in Shelfarr; an admin may ask for everyone's.</summary>
+    [HttpGet("requests")]
+    public async Task<ActionResult> List(bool all = false, CancellationToken cancel = default)
+    {
+        var mine = requests.List(all && IsAdmin ? null : Me.Id);
+        var known = (await shelfarr.Call(HttpMethod.Get, "requests?limit=100", null, cancel).ConfigureAwait(false))?["requests"] as JsonArray ?? [];
+        var states = known.OfType<JsonNode>().ToDictionary(r => r["id"]!.GetValue<long>());
+        var views = new JsonArray();
+        var lookups = 0;
+        foreach (var request in mine)
+        {
+            // Older requests than the newest hundred are asked one by one, a few per list.
+            var state = states.GetValueOrDefault(request.Id) ?? (request.Cancelled || lookups++ >= 10 ? null : await State(request.Id, cancel).ConfigureAwait(false));
+            views.Add(await Linked(request, state, cancel).ConfigureAwait(false));
+        }
+
+        return Json(views);
+    }
+
+    [HttpGet("requests/{id:long}")]
+    public async Task<ActionResult> Get(long id, CancellationToken cancel)
+    {
+        var request = Own(id);
+        return Json(await Linked(request, await State(id, cancel).ConfigureAwait(false), cancel).ConfigureAwait(false));
+    }
+
+    [HttpDelete("requests/{id:long}")]
+    public async Task<ActionResult> Cancel(long id, CancellationToken cancel)
+    {
+        var request = Own(id);
+        var state = await shelfarr.Call(HttpMethod.Delete, $"requests/{id}", null, cancel).ConfigureAwait(false);
+        requests.SetCancelled(id);
+        return Json(View(request with { Cancelled = true }, state));
+    }
+
+    /// <summary>The releases Shelfarr found, for a request that waits for someone to choose (auto select off).</summary>
+    [HttpGet("requests/{id:long}/releases")]
+    public async Task<ActionResult> Releases(long id, CancellationToken cancel)
+    {
+        Own(id);
+        var found = await shelfarr.Call(HttpMethod.Get, $"requests/{id}/search_results", null, cancel).ConfigureAwait(false);
+        return Json((found?["search_results"] as JsonArray ?? []).OfType<JsonNode>().Select(release => new JsonObject
+        {
+            ["id"] = release["id"]?.DeepClone(),
+            ["title"] = Upstream.Text(release["title"]),
+            ["indexer"] = Upstream.Text(release["indexer"]),
+            ["seeders"] = release["seeders"]?.DeepClone(),
+            ["size"] = release["size_bytes"]?.DeepClone(),
+            ["language"] = Upstream.Text(release["detected_language"]),
+            ["confidence"] = release["confidence_score"]?.DeepClone(),
+            ["status"] = Upstream.Text(release["status"]),
+            ["downloadable"] = release["downloadable"]?.DeepClone(),
+            ["blocklisted"] = release["blocklisted"]?.DeepClone(),
+        }));
+    }
+
+    [HttpPost("requests/{id:long}/grab")]
+    public async Task<ActionResult> Grab(long id, CancellationToken cancel)
+    {
+        var request = Own(id);
+        var grab = await Body<GrabRequest>().ConfigureAwait(false);
+        var state = await shelfarr.Call(HttpMethod.Post, $"requests/{id}/grab", new JsonObject { ["search_result_id"] = grab.ReleaseId }, cancel).ConfigureAwait(false);
+        return Json(View(request, state));
+    }
+
+    /// <summary>The request, when it belongs to the user (or the user is an admin). Others' requests do not exist for them.</summary>
+    private StoredRequest Own(long id) =>
+        requests.Get(id) is { } request && (request.UserId == Me.Id || IsAdmin) ? request : throw new UserException(StatusCodes.Status404NotFound, "Anfrage nicht gefunden");
+
+    private async Task<JsonNode?> State(long id, CancellationToken cancel)
+    {
+        try
+        {
+            return await shelfarr.Call(HttpMethod.Get, $"requests/{id}", null, cancel).ConfigureAwait(false);
+        }
+        catch (UserException error) when (error.Status == StatusCodes.Status404NotFound)
+        {
+            return null;
+        }
+    }
+
+    private async Task RefuseDuplicate(string workId, string title, string? author, string language, CancellationToken cancel)
+    {
+        foreach (var other in requests.ForWork(workId).Where(r => !r.Cancelled && Matching.SameLanguage(r.Language, language)))
+        {
+            var state = Upstream.Text((await State(other.Id, cancel).ConfigureAwait(false))?["status"]);
+            if (state is not null && !Ended.Contains(state))
+            {
+                throw new UserException(StatusCodes.Status409Conflict, other.UserId == Me.Id ? "Du hast dieses Hörbuch schon angefragt" : "Dieses Hörbuch hat schon jemand angefragt");
+            }
+        }
+
+        var library = await Library(title, cancel).ConfigureAwait(false);
+        if (Matching.Same(library, title, author).Any(item => Matching.LanguageCode(item.Language) is { } code && Matching.SameLanguage(code, language)))
+        {
+            throw new UserException(StatusCodes.Status409Conflict, "Das Hörbuch ist schon in der Bibliothek");
+        }
+    }
+
+    /// <summary>Books in Audiobookshelf for the text; empty without Audiobookshelf or when it does not answer.</summary>
+    private async Task<List<Candidate>> Library(string text, CancellationToken cancel)
+    {
+        if (!Audiobookshelf.IsSetUp)
+        {
+            return [];
+        }
+
+        try
+        {
+            return (await abs.Search(Me, text, 20, cancel).ConfigureAwait(false)).Select(Matching.Read).ToList();
+        }
+        catch (UserException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The view, after linking a finished request to its book when exactly one book fits.</summary>
+    private async Task<JsonObject> Linked(StoredRequest request, JsonNode? state, CancellationToken cancel)
+    {
+        var due = !Matched.TryGetValue(request.Id, out var last) || DateTimeOffset.UtcNow - last > TimeSpan.FromMinutes(10);
+        if (request.ItemId is null && Upstream.Text(state?["status"]) == "completed" && due)
+        {
+            Matched[request.Id] = DateTimeOffset.UtcNow;
+            if (Matching.Pick(await Library(request.Title, cancel).ConfigureAwait(false), request.Title, request.Author, request.Language) is { } itemId)
+            {
+                requests.SetItem(request.Id, itemId);
+                request = request with { ItemId = itemId };
+            }
+        }
+
+        return View(request, state);
+    }
+
+    private JsonObject View(StoredRequest request, JsonNode? state) => new()
+    {
+        ["id"] = request.Id,
+        ["workId"] = request.WorkId,
+        ["title"] = request.Title,
+        ["author"] = request.Author,
+        ["language"] = request.Language,
+        ["cover"] = request.Cover,
+        ["year"] = request.Year,
+        ["status"] = request.Cancelled ? "cancelled" : Upstream.Text(state?["status"]) ?? "unknown",
+        ["attention"] = state?["attention_needed"]?.GetValue<bool>() == true,
+        ["issue"] = Upstream.Text(state?["issue_description"]),
+        ["itemId"] = request.ItemId,
+        ["createdAt"] = request.CreatedAt,
+        ["mine"] = request.UserId == Me.Id,
+        ["requestedBy"] = request.UserName,
+    };
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_]{1,30}:[A-Za-z0-9_.:\-]{1,120}\z")]
+    private static partial Regex WorkId();
+}

@@ -30,6 +30,8 @@ public class ArrController(IHttpClientFactory factory, IUserManager users) : Bur
         {
             ["radarr"] = Describe(Config.Radarr),
             ["sonarr"] = Describe(Config.Sonarr),
+            ["shelfarr"] = Describe(Config.Shelfarr),
+            ["audiobookshelf"] = Describe(Config.Audiobookshelf),
             ["tmdb"] = Config.TmdbToken.Length > 0,
             ["isAdmin"] = IsAdmin,
             ["canDelete"] = CanDelete(),
