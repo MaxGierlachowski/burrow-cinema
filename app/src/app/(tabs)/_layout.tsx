@@ -3,7 +3,7 @@ import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
 import { useTopShelf } from '@/components/home/useTopShelf'
 import { colors } from '@shared/theme'
 import { useUpdateBannerSpace } from '@/components/UpdateBanner'
-import { useMiniPlayerSpace } from '@/components/audiobooks/MiniPlayer'
+import { MiniPlayerAccessory, useMiniPlayerSpace, useTabBarAccessory } from '@/components/audiobooks/MiniPlayer'
 import { audiobooksSetUp } from '@shared/audiobooks'
 import { getPlugin } from '@shared/userSettings'
 import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
@@ -50,6 +50,7 @@ function PhoneTabs() {
   const active = useActiveDownloadCount()
   const content = { backgroundColor: colors.background, paddingBottom: useUpdateBannerSpace() + useMiniPlayerSpace() }
   const { library, requests } = audiobooksSetUp(getPlugin())
+  const listening = useTabBarAccessory()
   return (
     <NativeTabs
       backgroundColor={colors.card}
@@ -61,7 +62,14 @@ function PhoneTabs() {
       rippleColor={colors.accent}
       badgeBackgroundColor={colors.primary}
       labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary } }}
+      // With a book the tab bar shrinks while scrolling and takes the mini player in, as in Apple Music.
+      minimizeBehavior={listening ? 'onScrollDown' : undefined}
     >
+      {listening && (
+        <NativeTabs.BottomAccessory>
+          <MiniPlayerAccessory />
+        </NativeTabs.BottomAccessory>
+      )}
       <NativeTabs.Trigger name="index" contentStyle={content}>
         <NativeTabs.Trigger.Label>{t('Bibliothek')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'film', selected: 'film.fill' }} md="movie" />

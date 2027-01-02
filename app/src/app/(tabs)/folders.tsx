@@ -101,6 +101,7 @@ export default function Folders() {
               <FolderCard folder={item} />
             </View>
           )}
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 24 }}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}

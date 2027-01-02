@@ -5,6 +5,7 @@ import XCTest
 /// - ENGINE_ITEM (TEST_RUNNER_ENGINE_ITEM): a file AetherEngine plays (MKV with DTS and picture subtitles).
 /// - EPISODE_ITEM (TEST_RUNNER_EPISODE_ITEM): an episode with an intro and credits segment, a next episode and chapters;
 ///   INTRO_SECONDS, CREDITS_SECONDS (a time inside each) and EPISODE_SECONDS (its length).
+/// - BOOK_ITEM (TEST_RUNNER_BOOK_ITEM): an audiobook with files (mock with MOCK_PLUGIN=1: ab-verwandlung).
 /// Screenshots are attachments of the result bundle; the accessibility tree of every step too (for new checks).
 final class PhoneUITests: XCTestCase {
   // APP_BUNDLE (TEST_RUNNER_APP_BUNDLE) for builds under another bundle id, e.g. a developer's own device.
@@ -205,6 +206,49 @@ final class PhoneUITests: XCTestCase {
     sleep(2)
     shot("episode-declined")
     closePlayer()
+  }
+
+  /// The tab bar holds the mini player (UITabBarController.bottomAccessory): it opens the player, covers no list and closes.
+  func testAudiobookInTabBar() throws {
+    let id = try item("BOOK_ITEM")
+    launch()
+    app.open(URL(string: "burrow-cinema://audiobooks/\(id)")!)
+    let listen = app.buttons.matching(NSPredicate(format: "label IN {'Anhören', 'Weiterhören'}")).firstMatch
+    XCTAssertTrue(listen.waitForExistence(timeout: 15), "the book offers no playback")
+    listen.tap()
+    let smaller = app.buttons["Player verkleinern"]
+    XCTAssertTrue(smaller.waitForExistence(timeout: 10), "the player did not open")
+    smaller.tap()
+    sleep(2)
+    app.open(URL(string: "burrow-cinema://audiobooks")!)
+    // While scrolling the tab bar may take the mini player in (mini-player-inline), without its close button.
+    let mini = app.buttons["mini-player-tab-bar"].firstMatch
+    let inline = app.buttons["mini-player-inline"].firstMatch
+    XCTAssertTrue(mini.waitForExistence(timeout: 10), "no mini player in the tab bar")
+    XCTAssertFalse(app.buttons["mini-player"].exists, "the floating mini player shows as well")
+    // At the end the lowest book no longer moves.
+    func lowest() -> CGRect {
+      app.scrollViews.firstMatch.buttons.allElementsBoundByIndex.map(\.frame).max { $0.maxY < $1.maxY } ?? .null
+    }
+    var last = CGRect.null
+    for _ in 0..<30 where lowest() != last {
+      last = lowest()
+      app.swipeUp()
+      sleep(1)
+    }
+    XCTAssertEqual(lowest(), last, "the end of the list was not reached")
+    shot("audiobook-tab-bar-end")
+    let shown = mini.exists && mini.isHittable ? mini : inline
+    XCTAssertTrue(shown.exists, "no mini player at the end of the list")
+    XCTAssertLessThanOrEqual(last.maxY, shown.frame.minY, "the mini player covers the last row")
+    for _ in 0..<30 where !(mini.exists && mini.isHittable) { app.swipeDown() }
+    mini.tap()
+    XCTAssertTrue(smaller.waitForExistence(timeout: 5), "a tap did not open the player")
+    smaller.tap()
+    sleep(2)
+    app.buttons["Hörbuch schließen"].firstMatch.tap()
+    sleep(2)
+    XCTAssertFalse(mini.exists, "the mini player stayed after closing the book")
   }
 
   /// Records Apple's player layout (portrait, landscape, controls shown and hidden) for placing own controls.
