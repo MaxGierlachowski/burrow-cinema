@@ -7,6 +7,7 @@ import { chapterAt, seekRange } from '@shared/audiobooks'
 import { RATES, SLEEP_MINUTES, type ListenState } from '@shared/listen'
 import { colors } from '@shared/theme'
 import { ChapterList } from '@/components/audiobooks/ChapterList'
+import { PLAYER_IS_SHEET } from '@/components/audiobooks/MiniPlayer'
 import { Cover } from '@/components/audiobooks/parts'
 import { Segmented } from '@/components/media/Segmented'
 import { SeekBar } from '@/components/player/SeekBar'
@@ -16,6 +17,10 @@ import { Text } from '@/components/ui/text'
 import { useListen } from '@/lib/listen'
 import { cn } from '@/lib/utils'
 import { t } from '@shared/i18n'
+
+/** Sheets lie above the screen they cover and are a step lighter, like Apple's. */
+const SURFACE = PLAYER_IS_SHEET ? 'bg-card' : 'bg-background'
+const MAX_COVER = 320
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/audiobooks'))
 
@@ -42,8 +47,16 @@ function ChapterSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const insets = useSafeAreaInsets()
   if (!state.book) return null
   return (
-    <Modal visible={open} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+    <Modal
+      visible={open}
+      animationType="slide"
+      presentationStyle={PLAYER_IS_SHEET ? 'pageSheet' : undefined}
+      allowSwipeDismissal={PLAYER_IS_SHEET}
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <View className={cn('flex-1', SURFACE)} style={{ paddingTop: PLAYER_IS_SHEET ? 8 : insets.top }}>
         <View className="flex-row items-center justify-between px-4 py-2">
           <Text accessibilityRole="header" className="text-lg font-semibold">
             {t`Kapitel (${state.book.chapters.length})`}
@@ -84,10 +97,51 @@ function Choices<T>({ options, value, label, onPick }: { options: T[]; value: T;
   )
 }
 
+/** Closes the player and names the author: on iPhone with the grabber of a sheet, which also swipes down, else an arrow. */
+function Header({ author }: { author?: string }) {
+  const name = (
+    <Text className="shrink text-center text-sm font-medium text-muted-foreground" numberOfLines={1}>
+      {author ?? ''}
+    </Text>
+  )
+  if (PLAYER_IS_SHEET) {
+    return (
+      <View className="items-center">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Player verkleinern')}
+          onPress={close}
+          hitSlop={{ bottom: 12 }}
+          className="h-8 w-24 items-center pt-2 active:opacity-60"
+        >
+          <View className="h-1 w-10 rounded-full bg-muted-foreground/40" />
+        </Pressable>
+        {name}
+      </View>
+    )
+  }
+  return (
+    <View className="flex-row items-center justify-between">
+      <Button
+        variant="ghost"
+        size="icon"
+        icon={ChevronDown}
+        accessibilityLabel={t('Player verkleinern')}
+        onPress={close}
+        className="-ml-2"
+      />
+      {name}
+      <View className="size-11" />
+    </View>
+  )
+}
+
 /** The audiobook that plays, full screen: chapters, seeking, speed and sleep timer. */
 export default function AudiobookPlayer() {
   const { listener, state } = useListen()
   const insets = useSafeAreaInsets()
+  // The largest square that fits: short screens leave less room above the controls.
+  const [coverSize, setCoverSize] = useState(0)
   const [wholeBook, setWholeBook] = useState(false)
   const [sheet, setSheet] = useState<'chapters' | 'rate' | 'sleep' | null>(null)
   const book = state.book
@@ -95,7 +149,7 @@ export default function AudiobookPlayer() {
 
   if (!listener || !book) {
     return (
-      <View className="flex-1 items-center justify-center gap-4 bg-background">
+      <View className={cn('flex-1 items-center justify-center gap-4', SURFACE)}>
         <Text className="text-muted-foreground">{t('Gerade läuft kein Hörbuch.')}</Text>
         <Button variant="secondary" onPress={close}>
           {t('Zurück')}
@@ -111,24 +165,18 @@ export default function AudiobookPlayer() {
   const length = range.end - range.start
 
   return (
-    <View className="flex-1 bg-background px-6" style={{ paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16 }}>
-      <View className="flex-row items-center justify-between">
-        <Button
-          variant="ghost"
-          size="icon"
-          icon={ChevronDown}
-          accessibilityLabel={t('Player verkleinern')}
-          onPress={close}
-          className="-ml-2"
-        />
-        <Text className="text-sm font-medium text-muted-foreground" numberOfLines={1}>
-          {book.author ?? ''}
-        </Text>
-        <View className="size-11" />
-      </View>
+    <View className={cn('flex-1 px-6', SURFACE)} style={{ paddingTop: PLAYER_IS_SHEET ? 0 : insets.top + 4, paddingBottom: insets.bottom + 16 }}>
+      <Header author={book.author} />
 
-      <View className="flex-1 items-center justify-center py-4">
-        <Cover src={book.cover} title={book.title} className="w-full max-w-80 rounded-2xl" />
+      <View
+        className="my-4 flex-1 items-center justify-center"
+        onLayout={({ nativeEvent: { layout } }) => setCoverSize(Math.min(MAX_COVER, layout.width, layout.height))}
+      >
+        {coverSize > 0 && (
+          <View style={{ width: coverSize }}>
+            <Cover src={book.cover} title={book.title} className="rounded-2xl" />
+          </View>
+        )}
       </View>
 
       <View className="gap-1">

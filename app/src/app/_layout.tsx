@@ -19,7 +19,7 @@ import { BootSplash } from '@/components/BootSplash'
 import { SeasonalShow } from '@/components/SeasonalShow'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
-import { MiniPlayer } from '@/components/audiobooks/MiniPlayer'
+import { MiniPlayer, PLAYER_IS_SHEET } from '@/components/audiobooks/MiniPlayer'
 import { ListenProvider } from '@/lib/listen'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
@@ -112,7 +112,8 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
             <Stack.Screen name="audiobooks/[id]" options={{ animation: PUSH }} />
             <Stack.Screen name="audiobooks/work" options={{ animation: PUSH }} />
             <Stack.Screen name="audiobooks/request/[id]" options={{ animation: PUSH }} />
-            <Stack.Screen name="audiobooks/player" options={{ animation: 'slide_from_bottom' }} />
+            {/* iPhone: the system's modal sheet, closed by swiping down. */}
+            <Stack.Screen name="audiobooks/player" options={PLAYER_IS_SHEET ? { presentation: 'modal', contentStyle: { backgroundColor: colors.card } } : { animation: 'slide_from_bottom' }} />
           </Stack.Protected>
           <Stack.Protected guard={!session}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
