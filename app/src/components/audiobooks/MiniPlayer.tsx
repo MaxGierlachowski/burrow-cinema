@@ -1,6 +1,7 @@
 import { router, useSegments } from 'expo-router'
 import { Pause, Play, X } from 'lucide-react-native'
-import { ActivityIndicator, Pressable, View } from 'react-native'
+import { useState } from 'react'
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { chapterAt } from '@shared/audiobooks'
 import { colors } from '@shared/theme'
@@ -10,6 +11,7 @@ import { Text } from '@/components/ui/text'
 import { useCastPlayback } from '@/lib/castPlayback'
 import { haptic } from '@/lib/haptics'
 import { useListen } from '@/lib/listen'
+import { isTV } from '@/lib/tv'
 import { Cover } from './parts'
 import { t } from '@shared/i18n'
 
@@ -17,7 +19,18 @@ const HEIGHT = 66
 /** Height of the cast controls (CastMiniBar), which sit below the mini player when both show. */
 const CAST_BAR = 74
 
-const hiddenOn = (segments: string[]) => segments[0] === 'player' || (segments[0] === 'audiobooks' && segments[1] === 'player')
+/** On iPhone the full player is a system sheet over the screen it was opened from, elsewhere a screen of its own. */
+export const PLAYER_IS_SHEET = Platform.OS === 'ios' && !isTV
+
+/** The first segment of the screen shown. Below the sheet that stays the screen it covers, which shows while swiping. */
+function useShownScreen() {
+  const segments = useSegments() as string[]
+  const fullPlayer = segments[0] === 'audiobooks' && segments[1] === 'player'
+  const [below, setBelow] = useState('(tabs)')
+  if (PLAYER_IS_SHEET && !fullPlayer && segments[0] !== below) setBelow(segments[0])
+  if (!fullPlayer) return segments[0]
+  return PLAYER_IS_SHEET ? below : 'player'
+}
 
 /** Room the tabs leave at their end, so the mini player covers nothing. */
 export function useMiniPlayerSpace() {
@@ -28,16 +41,16 @@ export function useMiniPlayerSpace() {
 /** The book that plays, small above the tab bar across the app; tapping opens the full player. */
 export function MiniPlayer() {
   const { listener, state } = useListen()
-  const segments = useSegments() as string[]
+  const screen = useShownScreen()
   const insets = useSafeAreaInsets()
   const updateBanner = useUpdateBannerSpace()
   const cast = useCastPlayback()
-  if (!listener || !state.book || hiddenOn(segments)) return null
+  if (!listener || !state.book || screen === 'player') return null
 
   const { book } = state
   const chapter = book.chapters[chapterAt(book.chapters, state.position)]
   const castBar = cast?.current ? CAST_BAR : 0
-  const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + updateBanner + castBar + 8
+  const bottom = (screen === '(tabs)' ? TAB_BAR : 0) + insets.bottom + updateBanner + castBar + 8
   const error = !!state.error
 
   return (

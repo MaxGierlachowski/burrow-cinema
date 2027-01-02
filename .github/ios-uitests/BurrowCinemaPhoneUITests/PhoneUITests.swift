@@ -5,6 +5,7 @@ import XCTest
 /// - ENGINE_ITEM (TEST_RUNNER_ENGINE_ITEM): a file AetherEngine plays (MKV with DTS and picture subtitles).
 /// - EPISODE_ITEM (TEST_RUNNER_EPISODE_ITEM): an episode with an intro and credits segment, a next episode and chapters;
 ///   INTRO_SECONDS, CREDITS_SECONDS (a time inside each) and EPISODE_SECONDS (its length).
+/// - BOOK_ITEM (TEST_RUNNER_BOOK_ITEM): an audiobook with files (mock with MOCK_PLUGIN=1: ab-verwandlung).
 /// Screenshots are attachments of the result bundle; the accessibility tree of every step too (for new checks).
 final class PhoneUITests: XCTestCase {
   // APP_BUNDLE (TEST_RUNNER_APP_BUNDLE) for builds under another bundle id, e.g. a developer's own device.
@@ -146,6 +147,39 @@ final class PhoneUITests: XCTestCase {
       sleep(6)
       shot(name)
     }
+  }
+
+  /// The audiobook player is a system sheet: a short drag springs back, a long one closes it and leaves the mini player.
+  func testAudiobookSheet() throws {
+    let id = try item("BOOK_ITEM")
+    launch()
+    app.open(URL(string: "burrow-cinema://audiobooks/\(id)")!)
+    let listen = app.buttons.matching(NSPredicate(format: "label IN {'Anhören', 'Weiterhören'}")).firstMatch
+    XCTAssertTrue(listen.waitForExistence(timeout: 15), "the book offers no playback")
+    listen.tap()
+    let chapter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aktuelles Kapitel'")).firstMatch
+    XCTAssertTrue(chapter.waitForExistence(timeout: 10), "the player did not open")
+    func drag(from top: Double = 0.2, to end: Double, velocity: XCUIGestureVelocity, hold: Double) {
+      let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: top))
+      start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)), withVelocity: velocity, thenHoldForDuration: hold)
+      sleep(2)
+    }
+    let resting = chapter.frame
+    drag(to: 0.3, velocity: 300, hold: 1)
+    XCTAssertTrue(chapter.exists, "a short drag closed the player")
+    XCTAssertEqual(chapter.frame, resting, "the player did not spring back")
+    shot("audiobook-sheet")
+    chapter.tap()
+    let chapters = app.buttons["Schließen"]
+    XCTAssertTrue(chapters.waitForExistence(timeout: 5), "no chapter list")
+    // From its title bar: the list itself may have scrolled to the current chapter, and would scroll back first.
+    drag(from: chapters.frame.midY / app.frame.height, to: 0.95, velocity: 1500, hold: 0)
+    XCTAssertFalse(chapters.exists, "swiping down did not close the chapter list")
+    XCTAssertTrue(chapter.exists, "the player closed with its chapter list")
+    drag(to: 0.95, velocity: 1500, hold: 0)
+    XCTAssertFalse(chapter.exists, "swiping down did not close the player")
+    XCTAssertTrue(app.buttons["mini-player"].firstMatch.exists, "no mini player after closing")
+    shot("audiobook-sheet-closed")
   }
 
   func testEnginePlayer() throws {
