@@ -144,6 +144,7 @@ export default function Audiobooks() {
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 32 }}
         refreshControl={
           <RefreshControl

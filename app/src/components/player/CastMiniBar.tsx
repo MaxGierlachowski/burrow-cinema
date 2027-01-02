@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '@shared/hooks/useAuth'
 import { seriesPosterUrl } from '@shared/jellyfin'
 import { colors } from '@shared/theme'
+import { useAccessorySpace } from '@/components/audiobooks/MiniPlayer'
 import { TAB_BAR, useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -22,6 +23,7 @@ export function CastMiniBar() {
   const segments = useSegments()
   const insets = useSafeAreaInsets()
   const updateBanner = useUpdateBannerSpace()
+  const accessory = useAccessorySpace()
   if (!cast?.current || !session || segments[0] === 'player') return null
 
   const { item } = cast.current
@@ -29,7 +31,7 @@ export function CastMiniBar() {
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
   const subtitle = item.Type === 'Episode' ? [episodeCode(item), item.Name].filter(Boolean).join(' · ') : t('Auf Chromecast')
   const progress = cast.duration > 0 ? Math.min(1, cast.position / cast.duration) : 0
-  const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + updateBanner + 8
+  const bottom = (segments[0] === '(tabs)' ? TAB_BAR + accessory : 0) + insets.bottom + updateBanner + 8
 
   return (
     <View className="absolute inset-x-3" style={{ bottom }}>
